@@ -21,7 +21,8 @@ def test_panel_controls_gjs(harness):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_panel_status_private_bus():
+@pytest.mark.parametrize("driver", ["m5-panel.py", "panel-bridge.py"])
+def test_panel_status_private_bus(driver):
     import os
     import sys
 
@@ -31,7 +32,7 @@ def test_panel_status_private_bus():
     for key in ("DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "WAYLAND_DISPLAY"):
         env.pop(key, None)
     result = subprocess.run(
-        ["dbus-run-session", "--", sys.executable, str(repo / "tests/dbus/m5-panel.py")],
+        ["dbus-run-session", "--", sys.executable, str(repo / "tests/dbus" / driver)],
         cwd=repo,
         env=env,
         capture_output=True,

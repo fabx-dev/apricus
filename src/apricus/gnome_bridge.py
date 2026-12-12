@@ -318,6 +318,12 @@ XML = f"""<node><interface name="{INTERFACE}">
   <arg type="b" direction="out" name="accepted"/>
  </method>
  <method name="InteractionClose"><arg type="s" direction="in" name="generation"/></method>
+ <method name="PanelStatus"><arg type="s" direction="out" name="status"/></method>
+ <method name="PanelCommand">
+  <arg type="s" direction="in" name="command"/>
+  <arg type="i" direction="in" name="value"/>
+  <arg type="b" direction="out" name="accepted"/>
+ </method>
 </interface></node>"""
 
 
@@ -344,6 +350,7 @@ class Bridge:
         self.interaction_mailbox = InteractionMailbox()
         self.interaction = None
         self.interaction_generation = ""
+        self.panel = None
         self.node = Gio.DBusNodeInfo.new_for_xml(XML)
         self.name_id = Gio.bus_own_name(
             Gio.BusType.SESSION,
@@ -515,6 +522,14 @@ class Bridge:
                     if self.interaction is not None:
                         self.interaction.integration(False)
                     reply = self.GLib.Variant("()", ())
+                elif method in ("PanelStatus", "PanelCommand"):
+                    panel = getattr(self, "panel", None)
+                    if panel is None:
+                        raise ValueError("panel unavailable")
+                    if method == "PanelStatus":
+                        reply = self.GLib.Variant("(s)", (panel.status(),))
+                    else:
+                        reply = self.GLib.Variant("(b)", (bool(panel.command(*args)),))
                 else:
                     raise ValueError("unknown method")
                 logger.debug("[GnomeBridge] accepted %s sender=%s", method, sender)
@@ -578,6 +593,10 @@ class Bridge:
 
     def set_interaction(self, interaction):
         self.interaction = interaction
+
+    def set_panel(self, panel):
+        """Panel access for the Shell panel; every call is Shell-authenticated."""
+        self.panel = panel
 
     def publish_interaction(self, request):
         self.interaction_mailbox.update(request)

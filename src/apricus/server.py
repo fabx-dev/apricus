@@ -432,8 +432,12 @@ class ApricusServer:
         status = getattr(self, "_panel_status", None)
         if status is None:
             from apricus.panel_status import PanelStatus
+            from apricus.utils import is_snap
 
-            status = self._panel_status = PanelStatus(self, None, lambda _revision: None)
+            rpc = None
+            if is_snap():
+                from apricus.async_rpc import call as rpc
+            status = self._panel_status = PanelStatus(self, None, lambda _revision: None, rpc=rpc)
         return status.read()
 
     def panel_volume(self, volume, dbus_context=None):
@@ -539,6 +543,9 @@ class ApricusServer:
                 )
                 if self._bridge is not None:
                     self._bridge.set_interaction(self._interaction())
+                    from apricus.panel_status import BridgePanel
+
+                    self._bridge.set_panel(BridgePanel(self))
         except Exception as e:  # noqa: BLE001 - push stays unavailable, never fatal
             logger.debug(f"[Policy] snap bridge unavailable: {e}")
             self._bridge = None

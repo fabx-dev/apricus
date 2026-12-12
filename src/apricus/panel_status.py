@@ -21,10 +21,57 @@ from apricus.commons import (
 )
 
 
+class BridgePanel:
+    """Closed command set the Shell panel may invoke through the Snap bridge.
+
+    The bridge has already authenticated the caller as the current
+    ``org.gnome.Shell`` owner of this user, so calls run as trusted local
+    calls (no D-Bus context), exactly like the GUI's own calls.
+    """
+
+    PLAIN = frozenset(
+        {
+            "pause_playback",
+            "start_playback",
+            "stop_playback",
+            "resume_playback",
+            "show_gui",
+            "panel_next",
+            "web_interact",
+        }
+    )
+
+    def __init__(self, server):
+        self.server = server
+
+    def status(self):
+        return self.server.GetPanelStatus()
+
+    def command(self, name, value=0):
+        if name == "panel_volume":
+            if type(value) is not int or not 0 <= value <= 100:
+                raise ValueError("invalid volume")
+            self.server.panel_volume(value)
+            return True
+        if name == "panel_mute":
+            if value not in (0, 1):
+                raise ValueError("invalid mute value")
+            self.server.panel_mute(bool(value))
+            return True
+        if name not in self.PLAIN:
+            raise ValueError("unknown panel command")
+        # panel_next / web_interact report whether they did anything; the
+        # others return None and count as accepted.
+        return getattr(self.server, name)() is not False
+
+
 class PanelStatus:
-    def __init__(self, server, connection, changed, clock=time.monotonic):
+    def __init__(self, server, connection, changed, clock=time.monotonic, rpc=None):
         self.server = server
         self.connection = connection
+        # Strict Snap: the player is not on the session bus, so it is observed
+        # through the Snap IPC instead (``rpc`` is ``async_rpc.call``).
+        self.rpc = rpc
         self.changed = changed
         self.clock = clock
         self.revision = 0
@@ -107,7 +154,7 @@ class PanelStatus:
             self.changed(self.revision)
 
     def read(self):
-        if self.connection is None:
+        if self.connection is None and self.rpc is None:
             self._publish()
         elif not self.closed:
             self.deadline = self.clock() + 20
@@ -123,7 +170,10 @@ class PanelStatus:
         self._publish()
         if self.server.engine_snapshot["manual_stop"] or not self.value["has_source"]:
             return True
-        if self.pending is not None or self.connection is None:
+        if self.pending is not None or (self.connection is None and self.rpc is None):
+            return True
+        if self.connection is None:
+            self._observe_rpc()
             return True
         token = Gio.Cancellable()
         self.pending = token
@@ -144,6 +194,42 @@ class PanelStatus:
             token,
         )
         return True
+
+    def _observe_rpc(self):
+        token = self.pending = Gio.Cancellable()
+        web = self.server.config.get(CONFIG_KEY_MODE) == MODE_WEBPAGE
+
+        def finish(state, failed):
+            if self.closed or self.pending is not token:
+                return
+            self.pending = None
+            self.observed = state if state in {"playing", "paused"} else "unavailable"
+            self.failed = failed
+            self._publish()
+
+        def state_reply(value, error):
+            if self.closed or self.pending is not token:
+                return
+            if error:
+                finish("unavailable", False)
+            elif web:
+                finish("playing" if value else "paused", False)
+            else:
+                self.rpc(
+                    DBUS_NAME_PLAYER,
+                    "last_error",
+                    [],
+                    lambda last, failure: finish(value, bool(last) and not failure),
+                    prop=True,
+                )
+
+        self.rpc(
+            DBUS_NAME_PLAYER,
+            "is_playing" if web else "playback_state",
+            [],
+            state_reply,
+            prop=True,
+        )
 
     def _received(self, connection, result, token, *, web=False):
         try:
