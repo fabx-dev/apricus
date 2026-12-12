@@ -248,6 +248,74 @@ class ControlPanel(Adw.Application):
         self._select_section(initial_tab or "library")
         self._start_np_poll()
         self.window.present()
+        if not getattr(self, "_integration_prompt_checked", False):
+            self._integration_prompt_checked = True
+            GLib.idle_add(self._maybe_prompt_extension_install)
+
+    def _maybe_prompt_extension_install(self):
+        if not (is_gnome() and is_wayland()):
+            return
+        if not (is_snap() or is_flatpak()):
+            return
+        from apricus.gnome_shell import (
+            bundled_extension_source,
+            bundled_extension_version,
+            bundled_installer_path,
+            host_export_dir,
+            integration_status,
+        )
+
+        marker = Path(host_export_dir()) / "setup-prompt-version"
+        version = str(self.version)
+        try:
+            if marker.read_text(encoding="utf-8") == version:
+                return
+        except (OSError, UnicodeError):
+            pass
+        source = bundled_extension_source()
+        if not source or not bundled_installer_path():
+            return
+        state, detail = integration_status()
+        receipt = detail.get("receipt", {})
+        installed_version = receipt.get("extension_version")
+        bundled_version = bundled_extension_version(source)
+        update = (
+            receipt.get("verified")
+            and not receipt.get("stale")
+            and type(installed_version) is int
+            and bundled_version is not None
+            and installed_version < bundled_version
+        )
+        if state in ("incompatible", "needs_logout", "not_discovered"):
+            return
+        needs_install = state in ("not_installed", "unknown", "error") or (
+            state == "stale" and not receipt.get("installed")
+        )
+        if not (update or needs_install):
+            return
+
+        dialog = Adw.AlertDialog(
+            heading=_("Set up the Apricus GNOME extension"),
+            body=_("The extension keeps animated wallpapers behind your desktop icons."),
+        )
+        dialog.add_response("later", _("Later"))
+        dialog.add_response("install", _("Update extension") if update else _("Install extension"))
+        dialog.set_close_response("later")
+        dialog.set_response_appearance("install", Adw.ResponseAppearance.SUGGESTED)
+
+        def on_response(_dialog, response):
+            if response == "install":
+                self._select_section("settings")
+                if not self._on_prepare_host_install(None, install=True):
+                    return
+            try:
+                marker.parent.mkdir(parents=True, exist_ok=True)
+                marker.write_text(version, encoding="utf-8")
+            except OSError as exc:
+                logger.warning("Could not remember the extension setup prompt: %s", exc)
+
+        dialog.connect("response", on_response)
+        dialog.present(self.window)
 
     def _build_sidebar(self):
         from gi.repository import Pango
@@ -4172,7 +4240,9 @@ class ControlPanel(Adw.Application):
             )
             self.prep_btn = Gtk.Button(label=_("Prepare"))
             self.prep_btn.set_valign(Gtk.Align.CENTER)
-            self.prep_btn.connect("clicked", self._on_prepare_host_install)
+            self.prep_btn.connect(
+                "clicked", lambda button: self._on_prepare_host_install(button, install=True)
+            )
             self.prep_row.add_suffix(self.prep_btn)
             verify_btn = Gtk.Button(label=_("Verify status"))
             verify_btn.set_valign(Gtk.Align.CENTER)
@@ -4382,14 +4452,14 @@ class ControlPanel(Adw.Application):
         # invisible, so a genuinely missing extension and an unreachable
         # Shell look identical ("unknown"). Keep Prepare available where
         # the user may still need the host command (missing, unknown,
-        # expired receipt, or installed-but-disabled); hide it once the
-        # flow is complete (active, waiting for login) or when it cannot
-        # help (error, incompatible).
+        # expired receipt, disabled or broken extension); hide it once
+        # the flow is complete, while waiting for login, or on unsupported Shell.
         show = (is_snap() or is_flatpak()) and state in (
             "not_installed",
             "unknown",
             "stale",
             "disabled",
+            "error",
         )
         prep.set_visible(show)
         cmd = getattr(self, "_host_cmd", None)
@@ -4397,19 +4467,24 @@ class ControlPanel(Adw.Application):
         if (
             cmd
             and export_dir
+            and not getattr(self, "_host_install_explicit", False)
             and state in ("active", "disabled", "needs_logout", "stale", "error", "incompatible")
         ):
             from apricus.gnome_shell import host_verify_command
 
             cmd = self._host_cmd = host_verify_command(export_dir)
-        cmd_row.set_visible(bool(show and cmd))
+        explicit = getattr(self, "_host_install_explicit", False)
+        cmd_row.set_visible(bool(cmd and (show or explicit)))
+        cmd_row.set_title(
+            _("Run in a terminal, then log out and back in") if explicit else _("Run on the host")
+        )
         if cmd:
             cmd_row.set_subtitle(cmd)
         prep.set_subtitle(
             _("Prepare exports installation and verification commands; run them on the host")
         )
 
-    def _on_prepare_host_install(self, _button, verify=False):
+    def _on_prepare_host_install(self, _button, verify=False, *, install=False):
         """Export ZIP + installer for the host (never executes anything)."""
         try:
             from apricus.gnome_shell import (
@@ -4431,14 +4506,16 @@ class ControlPanel(Adw.Application):
             )
             if "receipt" in detail:
                 installed = detail["receipt"].get("installed", False)
-            if verify or installed:
+            if verify or (installed and not install):
                 cmd = host_verify_command(_export_dir)
         except Exception as e:  # noqa: BLE001 - show the failure inline
             self._toast(_("Could not prepare installation files ({err})").format(err=e))
-            return
+            return False
+        self._host_install_explicit = install
         self._host_cmd = cmd
         self._refresh_integration_row()
         self._toast(_("Files ready — run the command on the host"))
+        return True
 
     def _on_copy_host_command(self, _button):
         cmd = getattr(self, "_host_cmd", None)
@@ -4467,6 +4544,11 @@ class ControlPanel(Adw.Application):
     def _on_check_integration(self, _button):
         """Re-read the real extension status (e.g. after a host install)."""
         self._host_cmd = getattr(self, "_host_cmd", None)
+        if getattr(self, "_host_install_explicit", False):
+            from apricus.gnome_shell import host_verify_command
+
+            self._host_cmd = host_verify_command(self._host_export_dir)
+            self._host_install_explicit = False
         self._refresh_integration_row()
         if is_snap() or is_flatpak():
             self._toast(
