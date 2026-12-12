@@ -43,7 +43,10 @@ def test_base_options_shape(monkeypatch):
     monkeypatch.setattr("os.path.isfile", lambda path: path == "/app/bin/deno")
     opts_deno = yt_utils.base_options()
     assert opts_deno["js_runtimes"] == {"deno": {"path": "/app/bin/deno"}}
-    assert opts_deno["extractor_args"]["youtube"]["player_client"] == ["web_embedded"]
+    assert opts_deno["extractor_args"]["youtube"]["player_client"] == [
+        "web_embedded",
+        "web_safari",
+    ]
 
 
 def test_js_runtime_options_prefers_bundled_deno(monkeypatch):
@@ -58,7 +61,7 @@ def test_js_runtime_options_prefers_native_deb_rpm_deno(monkeypatch):
     assert yt_utils.js_runtime_options() == {"deno": {"path": "/usr/lib/apricus/deno"}}
     opts = yt_utils.base_options()
     assert opts["js_runtimes"] == {"deno": {"path": "/usr/lib/apricus/deno"}}
-    assert opts["extractor_args"]["youtube"]["player_client"] == ["web_embedded"]
+    assert opts["extractor_args"]["youtube"]["player_client"] == ["web_embedded", "web_safari"]
 
 
 def test_js_runtime_options_without_deno(monkeypatch):
@@ -127,8 +130,9 @@ def test_get_formats_rejects_non_public_hosts_without_network(monkeypatch):
 
 
 def test_gtk4_callsite_uses_shared_options():
-    """gtk4app.py must use base_options() for all YoutubeDL calls, verified
-    by AST without importing Gtk in-process."""
+    """gtk4app.py must not bypass the shared options: it either delegates to
+    yt_utils.extract_stream_info or builds YoutubeDL from base_options().
+    Verified by AST without importing Gtk in-process."""
     import ast
     import pathlib
 
@@ -138,10 +142,16 @@ def test_gtk4_callsite_uses_shared_options():
         for node in ast.walk(tree)
         if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "YoutubeDL"
     ]
-    assert found, "YoutubeDL call-site disappeared?"
     for call in found:
         src = ast.dump(call)
         assert "base_options" in src, f"call-site bypasses base_options: {src[:120]}"
+    delegates = any(
+        isinstance(node, ast.ImportFrom)
+        and node.module == "apricus.yt_utils"
+        and any(alias.name == "extract_stream_info" for alias in node.names)
+        for node in ast.walk(tree)
+    )
+    assert found or delegates, "GUI neither delegates to yt_utils nor calls YoutubeDL"
 
 
 ERROR_CASES = [

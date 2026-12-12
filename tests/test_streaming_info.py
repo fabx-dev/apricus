@@ -105,6 +105,7 @@ def _():
 @check("layout")
 def _():
     obj = app.ControlPanel.__new__(app.ControlPanel)
+    obj.config = {}
     # Keep the page alive: GTK children do not reference their parents,
     # so dropping the returned page would let GC destroy the row boxes
     # and clear the widgets' parent links.
@@ -154,6 +155,7 @@ def _():
         settle()
 
     obj = app.ControlPanel.__new__(app.ControlPanel)
+    obj.config = {}
     page = obj._streaming_page()
     win = Gtk.Window(default_width=800, default_height=700)
     win.set_child(page)
@@ -198,6 +200,7 @@ def _():
     for scheme in (Adw.ColorScheme.FORCE_LIGHT, Adw.ColorScheme.FORCE_DARK):
         manager.set_color_scheme(scheme)
         obj = app.ControlPanel.__new__(app.ControlPanel)
+        obj.config = {}
         page = obj._streaming_page()
         win = Gtk.Window(default_width=800, default_height=700)
         win.set_child(page)

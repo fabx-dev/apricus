@@ -296,7 +296,7 @@ def refresh(loop, monkeypatch):
     calls = []
     monkeypatch.setattr(video, "get_formats", lambda source, **kw: calls.append((source, kw)) or [])
     monkeypatch.setattr(
-        video, "get_optimal_video", lambda *args: ("https://cdn/v?expire=500", 1920, 1080)
+        video, "select_stream_video", lambda *args, **kw: ("https://cdn/v?expire=500", 1920, 1080)
     )
     monkeypatch.setattr(video, "get_best_audio", lambda *args: "https://cdn/a?expire=500")
     return SimpleNamespace(app=app, window=w, workers=workers, calls=calls)
@@ -374,9 +374,11 @@ def test_resolution_cache_bypassed_only_for_required_refresh(monkeypatch, fresh)
 
     calls = []
     monkeypatch.setattr(utils, "public_http_url", lambda url: True)
-    monkeypatch.setattr(yt_utils, "get_cached_meta", lambda url: {"formats": ["cached"]})
+    monkeypatch.setattr(
+        yt_utils, "get_cached_meta", lambda url: {"formats": [{"format_id": "cached"}]}
+    )
     monkeypatch.setattr(yt_utils, "save_cached_meta", lambda *args: None)
-    monkeypatch.setattr(yt_utils, "base_options", lambda: {})
+    monkeypatch.setattr(yt_utils, "base_options", lambda **kw: {})
 
     class Resolver:
         def __enter__(self):
@@ -387,11 +389,12 @@ def test_resolution_cache_bypassed_only_for_required_refresh(monkeypatch, fresh)
 
         def extract_info(self, url, **kwargs):
             calls.append(url)
-            return {"formats": ["fresh"]}
+            return {"formats": [{"format_id": "fresh"}]}
 
     monkeypatch.setattr(yt_utils, "youtube_dl", SimpleNamespace(YoutubeDL=lambda opts: Resolver()))
     result = yt_utils.get_formats("https://youtube.com/watch?v=test", fresh=fresh)
-    assert result == (["fresh"] if fresh else ["cached"])
+    expected = "fresh" if fresh else "cached"
+    assert result == [{"format_id": expected, "_apricus_live": False}]
     assert len(calls) == int(fresh)
 
 

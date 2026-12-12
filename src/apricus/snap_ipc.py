@@ -132,6 +132,7 @@ class ServiceProxy:
 
     _METHODS = {
         "GetPanelStatus",
+        "stream_cache",
         "panel_volume",
         "panel_mute",
         "panel_next",

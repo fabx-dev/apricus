@@ -1,5 +1,6 @@
 import ctypes
 import hashlib
+import json
 import logging
 import os
 import random
@@ -32,6 +33,7 @@ from apricus.commons import (
     CONFIG_KEY_RENDERER,
     CONFIG_KEY_SHUFFLE,
     CONFIG_KEY_STATIC_WALLPAPER,
+    CONFIG_KEY_STREAM_QUALITY,
     CONFIG_KEY_VOLUME,
     DBUS_NAME_PLAYER,
     LOGGER_NAME,
@@ -51,7 +53,7 @@ from apricus.utils import (
     is_wayland,
     setup_logging,
 )
-from apricus.yt_utils import get_best_audio, get_formats, get_optimal_video
+from apricus.yt_utils import get_best_audio, get_formats, select_stream_video
 from apricus.yt_utils import youtube_dl as yt_dlp
 
 logger = logging.getLogger(LOGGER_NAME)
@@ -602,6 +604,7 @@ class VideoPlayer(BasePlayer):
     <node>
     <interface name='io.github.fabx_dev.apricus.player'>
         <method name='next_item'/>
+        <property name="stream_status" type="s" access="read"/>
         <property name="mode" type="s" access="read"/>
         <property name="data_source" type="a{ss}" access="readwrite"/>
         <property name="volume" type="i" access="readwrite"/>
@@ -749,6 +752,7 @@ class VideoPlayer(BasePlayer):
         self._stream_refreshing = set()
         for window in self.windows.values():
             window._mode = self.mode
+            window._stream_dimensions = None
         self._static_token = getattr(self, "_static_token", 0) + 1
         self._static_in_flight = None
         # New media, new verdict: drop the previous resolution failure so a
@@ -820,31 +824,31 @@ class VideoPlayer(BasePlayer):
                 mkey = key_of.get(id(monitor), monitor.get_model())
                 source, _srckey = self._source_for(data_source, mkey, monitor.get_model())
                 by_source.setdefault(source, []).append((monitor, window))
+            epoch = self._stream_refresh_epoch
+            quality = self.config.get(CONFIG_KEY_STREAM_QUALITY, "auto")
             for source, targets in by_source.items():
                 if not source:
                     continue
-                try:
-                    formats = get_formats(source)
-                    max_height = max(m.get_geometry().height for m, _ in targets)
-                    video_url, video_width, video_height = get_optimal_video(formats, max_height)
-                    audio_url = get_best_audio(formats)
-                except Exception as e:
-                    logger.warning(f"[Stream] Cannot resolve {source}: {e}")
-                    self._resolve_error = str(e) or "Stream resolution failed."
-                    continue
+                for _monitor, window in targets:
+                    window._stream_starting = True
+                target_height = max(m.get_geometry().height for m, _ in targets)
 
-                for monitor, window in targets:
-                    window._stream_source = source
-                    window._stream_expiry = stream_expiry(video_url, audio_url)
-                    media = window.media_new(video_url)
-                    media.add_option("input-repeat=65535")
-                    window.set_media(media)
-                    if monitor.is_primary():
-                        window.add_audio_track(audio_url)
-                    else:
-                        # `get_optimal_video` now might return video with audio.
-                        media.add_option("no-audio")
-                    window.centercrop(video_width, video_height)
+                def prepare(source=source, targets=targets, target_height=target_height):
+                    from apricus.stream_session import resolve_stream
+
+                    result, error = None, None
+                    try:
+                        result = resolve_stream(source, target_height, quality)
+                    except Exception as failure:
+                        from apricus.stream_session import describe_failure
+
+                        logger.warning("[Stream] Preparation error: %s", describe_failure(failure))
+                        error = "Could not prepare the video. Please try again."
+                    GLib.idle_add(
+                        self._install_prepared_stream, epoch, source, targets, result, error
+                    )
+
+                threading.Thread(target=prepare, daemon=True, name="stream-startup").start()
         elif self.mode == MODE_PLAYLIST:
             playlist = self.config.get(CONFIG_KEY_PLAYLIST) or {}
             shuffle = bool(self.config.get(CONFIG_KEY_SHUFFLE))
@@ -871,7 +875,7 @@ class VideoPlayer(BasePlayer):
                     )
                 window._transitioning = False
                 if not getattr(window, "_end_attached", False):
-                    window.attach_end_reached(lambda w=window: self._on_media_end(w))
+                    window.attach_end_reached(lambda w=window: self._on_selected_media_end(w))
                     window._end_attached = True
                 # Prepare the selected media even while paused; only the
                 # explicit playback actuator below may start it.
@@ -879,6 +883,10 @@ class VideoPlayer(BasePlayer):
         else:
             raise ValueError("Invalid mode")
 
+        if self.mode != MODE_STREAM:
+            from apricus.stream_session import activate_sources
+
+            activate_sources([])
         self.volume = self.config[CONFIG_KEY_VOLUME]
         self.is_mute = self.config[CONFIG_KEY_MUTE]
         self.start_playback()
@@ -905,6 +913,57 @@ class VideoPlayer(BasePlayer):
                 self.wallpaper.prune_cache(self._live_cache_paths())
         else:
             self.wallpaper.prune_cache(self._live_cache_paths())
+
+    def _install_prepared_stream(self, epoch, source, targets, result, error):
+        if (
+            epoch != getattr(self, "_stream_refresh_epoch", None)
+            or getattr(self, "_closing", False)
+            or getattr(self, "_source_switch_pending", False)
+            or self.mode != MODE_STREAM
+        ):
+            return False
+        for _monitor, window in targets:
+            window._stream_starting = False
+        if error or result is None:
+            from apricus.stream_session import activate_sources
+
+            activate_sources(getattr(w, "_stream_source", "") for w in self.windows.values())
+            self._resolve_error = error or "Video preparation failed."
+            logger.warning("[Stream] Preparation failed; retaining previous wallpaper")
+            return False
+        video, width, height, audio, cache_state = result
+        self._resolve_error = None
+        self._media_started_at = time.monotonic()
+        for monitor, window in targets:
+            if window not in self.windows.values():
+                continue
+            media = window.media_new(video)
+            if cache_state != "saving":
+                media.add_option("input-repeat=65535")
+            if not getattr(window, "_end_attached", False):
+                window.attach_end_reached(lambda w=window: self._on_selected_media_end(w))
+                window._end_attached = True
+            if not monitor.is_primary():
+                media.add_option("no-audio")
+            window.stop()
+            window.set_media(media)
+            window._stream_dimensions = (width, height)
+            window._stream_source = source
+            window._stream_cache_state = cache_state
+            window._stream_expiry = stream_expiry(video, audio)
+            if monitor.is_primary() and audio and audio != video:
+                window.add_audio_track(audio)
+            window.centercrop(width, height)
+        from apricus.stream_session import activate_sources
+
+        activate_sources(getattr(w, "_stream_source", "") for w in self.windows.values())
+        logger.info("[Stream] Selected %sx%s; mode=%s", width, height, cache_state)
+        self.volume = self.config[CONFIG_KEY_VOLUME]
+        self.is_mute = self.config[CONFIG_KEY_MUTE]
+        # The latest manual/automatic veto always wins after asynchronous work.
+        if self._should_playback_start():
+            self.start_playback()
+        return False
 
     @staticmethod
     def _queue_for(playlist, key, model):
@@ -954,10 +1013,91 @@ class VideoPlayer(BasePlayer):
         finally:
             window._transitioning = False
 
+    @property
+    def stream_status(self):
+        items = []
+        if self.mode == MODE_STREAM:
+            for window in self.windows.values():
+                dimensions = getattr(window, "_stream_dimensions", None)
+                source = getattr(window, "_stream_source", None)
+                if dimensions and source:
+                    width, height = dimensions
+                    items.append(
+                        {
+                            "source_id": hashlib.sha256(source.encode()).hexdigest(),
+                            "width": width,
+                            "height": height,
+                            "cache": getattr(window, "_stream_cache_state", "streaming"),
+                        }
+                    )
+        return json.dumps({"items": items})
+
     def next_item(self):
         """Advance all monitor queues through the existing policy-aware path."""
         for window in list(self.windows.values()):
             self._on_media_end(window)
+
+    def _on_selected_media_end(self, window):
+        if self.mode == MODE_PLAYLIST:
+            return self._on_media_end(window)
+        if self.mode != MODE_STREAM or getattr(window, "_stream_cache_state", None) != "saving":
+            return False
+        epoch = self._stream_refresh_epoch
+        source = window._stream_source
+        width, height = window._stream_dimensions
+
+        def lookup():
+            from apricus.stream_session import cache_request
+
+            result = None
+            try:
+                result = cache_request(
+                    {"op": "lookup", "source": source, "quality": "auto", "target": height}
+                )
+            except Exception:
+                pass
+            GLib.idle_add(self._use_verified_cache_loop, epoch, source, window, result)
+
+        threading.Thread(target=lookup, daemon=True, name="stream-cache-loop").start()
+        return False
+
+    def _use_verified_cache_loop(self, epoch, source, window, result):
+        if (
+            epoch != getattr(self, "_stream_refresh_epoch", None)
+            or getattr(self, "_closing", False)
+            or getattr(self, "_source_switch_pending", False)
+            or self.mode != MODE_STREAM
+            or window not in self.windows.values()
+            or source != getattr(window, "_stream_source", None)
+        ):
+            return False
+        expected = getattr(window, "_stream_dimensions", None)
+        if (
+            not result
+            or not result.get("uri", "").startswith("file:")
+            or (result.get("width"), result.get("height")) != expected
+        ):
+            window._play_error = "error"
+            return False
+        media = window.media_new(result["uri"])
+        media.add_option("input-repeat=65535")
+        primary = next((m.is_primary() for m, w in self.windows.items() if w is window), False)
+        if not primary:
+            media.add_option("no-audio")
+        window.set_media(media)
+        window._stream_cache_state = "cached"
+        window._stream_expiry = None
+        if primary:
+            window.set_mute(self.is_mute)
+            window.set_volume(self.volume)
+        if self._should_playback_start():
+            window.play_fade(
+                target=self.volume,
+                fade_duration_sec=self.config[CONFIG_KEY_FADE_DURATION_SEC],
+                fade_interval=self.config[CONFIG_KEY_FADE_INTERVAL],
+            )
+        logger.info("[Stream] Next loop reads verified local cache %sx%s", *expected)
+        return False
 
     def _on_media_end(self, window):
         """Advance the queue. Invoked on the GTK main thread via idle_add."""
@@ -1137,8 +1277,14 @@ class VideoPlayer(BasePlayer):
                 )
 
     def _refresh_stream_if_needed(self, window):
+        if getattr(window, "_stream_starting", False):
+            return False
         expiry = getattr(window, "_stream_expiry", None)
         source = getattr(window, "_stream_source", None)
+        if getattr(window, "_stream_cache_state", None) in {"saving", "cached"}:
+            # Local input/loop/resume reuses the selected transfer. Never resolve
+            # a different quality or launch a second upstream download here.
+            return False
         pending = getattr(self, "_stream_refreshing", set())
         if source in pending:
             return True
@@ -1157,7 +1303,12 @@ class VideoPlayer(BasePlayer):
         def resolve():
             try:
                 formats = get_formats(source, fresh=True)
-                result = (*get_optimal_video(formats, height), get_best_audio(formats))
+                result = (
+                    *select_stream_video(
+                        formats, height, self.config.get(CONFIG_KEY_STREAM_QUALITY, "auto")
+                    ),
+                    get_best_audio(formats),
+                )
             except Exception:  # noqa: BLE001 - report safely; retry only on a new Play
                 result = None
             GLib.idle_add(self._finish_stream_refresh, epoch, source, targets, result)
@@ -1188,8 +1339,9 @@ class VideoPlayer(BasePlayer):
             if not monitor.is_primary():
                 media.add_option("no-audio")
             window.set_media(media)
-            if monitor.is_primary():
+            if monitor.is_primary() and audio != video:
                 window.add_audio_track(audio)
+            window._stream_dimensions = (width, height)
             window._stream_expiry = stream_expiry(video, audio)
             window._stream_resume_time = stamp
             window.centercrop(width, height)

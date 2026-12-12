@@ -32,6 +32,10 @@ def stopped_server(monkeypatch):
     )
     obj.config = copy.deepcopy(disk)
     obj._load_config = lambda: setattr(obj, "config", copy.deepcopy(disk))
+    # stream() reads the on-disk config: never let it see the real user config.
+    monkeypatch.setattr(
+        server, "ConfigUtil", lambda: SimpleNamespace(load=lambda: copy.deepcopy(disk))
+    )
     obj._save_config = lambda **_: disk.update(copy.deepcopy(obj.config))
     obj._refresh_systray = Mock()
     obj._apply_stopped_background = Mock()
