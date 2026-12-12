@@ -6,14 +6,14 @@ version = "2.1.0"
 description = "Live wallpaper for Linux. Written in Python."
 readme = "README.md"
 license = "GPL-3.0-or-later"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 # PyPI runtime deps — single source of truth for dev and the Flatpak build.
 # PyGObject (gi) is omitted on purpose: it comes from the system/GNOME runtime
 # (dev needs `uv venv --system-site-packages`).
 dependencies = [
     "pydbus==0.6.0",
     "python-vlc>=3.0.21203",
-    "yt-dlp[default]>=2026.7.4",
+    "yt-dlp[default]>=2026.12.6",
     "requests>=2.34.2",
     "setproctitle==1.3.7",
 ]

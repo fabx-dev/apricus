@@ -148,7 +148,7 @@ Architecture: ${ARCH}
 Installed-Size: ${INSTALLED_KB}
 Maintainer: Fabrizio (fabx-dev) <fabxdev@proton.me>
 Homepage: https://github.com/fabx-dev/apricus
-Depends: python3 (>= 3.10),
+Depends: python3 (>= 3.11),
  python3-gi,
  python3-gi-cairo,
  python3-dbus,

@@ -103,7 +103,7 @@ parts:
     override-build: |
       craftctl default
       # Freeze the exact runtime versions accepted on x15; no resolver/client upgrade.
-      pip3 install --break-system-packages --no-deps --target="$CRAFT_PART_INSTALL/usr/lib/python3/dist-packages" yt-dlp==2026.10.26 yt-dlp-ejs==0.8.0
+      pip3 install --break-system-packages --no-deps --target="$CRAFT_PART_INSTALL/usr/lib/python3/dist-packages" yt-dlp==2026.12.6 yt-dlp-ejs==0.9.0
 
   cleanup:
     after:
