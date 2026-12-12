@@ -41,6 +41,14 @@
   </screenshots>
 
   <releases>
+    <release version="2.1.2" date="2026-12-13" type="stable">
+      <description>
+        <ul>
+          <li>GNOME panel controls now work with the Snap package</li>
+          <li>Offer to install or update the GNOME extension on first run</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.1.1" date="2026-12-12" type="stable">
       <description>
         <ul>
