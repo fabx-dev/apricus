@@ -5,12 +5,18 @@ import GLib from 'gi://GLib';
 const NAME = 'io.github.fabx_dev.Apricus.server';
 const PATH = '/io/github/fabx_dev/Apricus/server';
 const IFACE = 'io.github.fabx_dev.apricus.server';
+// Strict Snap cannot publish the server name on the host bus; the server owns
+// this Snap-declared bridge name instead and answers the same panel calls.
+const BRIDGE_NAME = 'io.github.fabxdev.Apricus.GnomeBridge';
+const BRIDGE_PATH = '/io/github/fabxdev/Apricus/GnomeBridge';
+const BRIDGE_IFACE = `${BRIDGE_NAME}1`;
+const POLL_SECONDS = 2;
 const METHODS = new Set(['pause_playback', 'start_playback', 'stop_playback',
     'resume_playback', 'show_gui', 'panel_next', 'web_interact', 'panel_volume', 'panel_mute']);
 
 // Dependency injection keeps owner/race/disposal tests independent of Shell.
 export class ServerProxy {
-    constructor(changed, transport = new BusTransport()) {
+    constructor(changed, transport = new AutoTransport()) {
         this._changed = changed;
         this._transport = transport;
         this._epoch = 0;
@@ -49,6 +55,7 @@ export class ServerProxy {
 
     setObserving(active) {
         this._observing = active;
+        this._transport.observe?.(active);
         if (active)
             this.refresh();
     }
@@ -135,6 +142,166 @@ export class ServerProxy {
         this._unsubscribe?.();
         this._unwatch?.();
         this._transport.cancel();
+    }
+}
+
+// Prefers the direct server name (deb/rpm/Flatpak); falls back to the Snap
+// bridge. The proxy sees one owner at a time and re-reads on every change.
+class AutoTransport {
+    constructor(direct = new BusTransport(), bridge = new BridgeTransport()) {
+        this._direct = direct;
+        this._bridge = bridge;
+        this._owners = {direct: null, bridge: null};
+        this._kind = null;
+        this._owner = null;
+    }
+
+    watch(callback) {
+        const update = () => {
+            const kind = this._owners.direct ? 'direct' : this._owners.bridge ? 'bridge' : null;
+            const owner = kind ? this._owners[kind] : null;
+            if (kind === this._kind && owner === this._owner)
+                return;
+            this._kind = kind;
+            this._owner = owner;
+            callback(owner);
+        };
+        const stopDirect = this._direct.watch(owner => {
+            this._owners.direct = owner;
+            update();
+        });
+        const stopBridge = this._bridge.watch(owner => {
+            this._owners.bridge = owner;
+            update();
+        });
+        return () => {
+            stopDirect();
+            stopBridge();
+        };
+    }
+
+    _active() {
+        return this._kind === 'bridge' ? this._bridge : this._direct;
+    }
+
+    subscribe(owner, callback) {
+        return this._active().subscribe(owner, callback);
+    }
+
+    call(owner, method, callback, parameters = null) {
+        this._active().call(owner, method, callback, parameters);
+    }
+
+    observe(active) {
+        this._bridge.observe(active);
+    }
+
+    cancel() {
+        this._direct.cancel();
+        this._bridge.cancel();
+    }
+}
+
+class BridgeTransport {
+    constructor() {
+        this._requests = new Set();
+        this._observing = false;
+        this._listener = null;
+        this._timer = 0;
+        this._statusWaiters = null;
+    }
+
+    watch(callback) {
+        const id = Gio.bus_watch_name(Gio.BusType.SESSION, BRIDGE_NAME,
+            Gio.BusNameWatcherFlags.NONE,
+            (connection, _name, owner) => {
+                this._connection = connection;
+                callback(owner);
+            }, () => callback(null));
+        return () => {
+            Gio.bus_unwatch_name(id);
+            this._stopTimer();
+        };
+    }
+
+    // The bridge has no change signal: poll, but only while a menu is open.
+    subscribe(_owner, callback) {
+        this._listener = callback;
+        this._schedule();
+        return () => {
+            this._listener = null;
+            this._stopTimer();
+        };
+    }
+
+    observe(active) {
+        this._observing = active;
+        this._schedule();
+    }
+
+    _schedule() {
+        if (!(this._observing && this._listener)) {
+            this._stopTimer();
+            return;
+        }
+        if (!this._timer) {
+            this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, POLL_SECONDS, () => {
+                this._listener?.();
+                return GLib.SOURCE_CONTINUE;
+            });
+        }
+    }
+
+    _stopTimer() {
+        if (this._timer) {
+            GLib.source_remove(this._timer);
+            this._timer = 0;
+        }
+    }
+
+    call(owner, method, callback, parameters = null) {
+        if (method === 'GetPanelStatus') {
+            // The bridge rejects a second in-flight call of the same method:
+            // concurrent readers share one reply instead of racing.
+            if (this._statusWaiters) {
+                this._statusWaiters.push(callback);
+                return;
+            }
+            this._statusWaiters = [callback];
+            this._send(owner, 'PanelStatus', null, '(s)', (reply, error) => {
+                const waiters = this._statusWaiters;
+                this._statusWaiters = null;
+                for (const waiter of waiters ?? [])
+                    waiter(reply, error);
+            });
+            return;
+        }
+        const raw = parameters ? parameters.deepUnpack()[0] : 0;
+        const value = typeof raw === 'boolean' ? (raw ? 1 : 0) : raw;
+        this._send(owner, 'PanelCommand', new GLib.Variant('(si)', [method, value]), '(b)',
+            callback);
+    }
+
+    _send(owner, bridgeMethod, parameters, replyType, callback) {
+        const cancellable = new Gio.Cancellable();
+        this._requests.add(cancellable);
+        this._connection.call(owner, BRIDGE_PATH, BRIDGE_IFACE, bridgeMethod, parameters,
+            new GLib.VariantType(replyType), Gio.DBusCallFlags.NO_AUTO_START, 5000, cancellable,
+            (connection, result) => {
+                this._requests.delete(cancellable);
+                try {
+                    callback(connection.call_finish(result).deepUnpack()[0], null);
+                } catch (error) {
+                    callback(null, error);
+                }
+            });
+    }
+
+    cancel() {
+        for (const request of this._requests)
+            request.cancel();
+        this._requests.clear();
+        this._statusWaiters = null;
     }
 }
 

@@ -258,6 +258,9 @@ def test_server_owns_bridge_on_snap_and_feeds_frames_directly(monkeypatch):
             def set_interaction(self, interaction):
                 started["interaction"] = interaction
 
+            def set_panel(self, panel):
+                started["panel"] = panel
+
             def stop(self):
                 stopped.append(True)
 
@@ -271,6 +274,7 @@ def test_server_owns_bridge_on_snap_and_feeds_frames_directly(monkeypatch):
     obj._start_environment_sensors()
     assert "callbacks" in started
     assert obj._bridge is not None
+    assert started["panel"].server is obj
     # Frames arrive in-process: no GUI hop, no second debounce.
     obj._on_bridge_window_frame(True, False, 1, "e" * 32)
     assert obj._window_source == "snap-bridge-push"

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Snap: the GNOME panel controls (status, pause/resume/stop, volume, mute, next, interact) now work with the strict Snap. The server answers them over the already approved GnomeBridge name, to the Shell only (same caller checks as the window and interaction channels), with a closed command set. No new Snap permissions. Update the extension (integration revision 12, extension version 6) and log out/in.
+- Streaming: cache-backed startup with HLS remuxed to MPEG-TS, fallbacks to progressive or direct playback, and no player/server deadlock while starting a stream (shipped in the 2.1.1 packages).
+- A first-run dialog offers to install or update the GNOME extension on Snap/Flatpak; README documents a one-line copy for the Snap.
+
 ## 2.1.1 — 2026-12-12
 
 - Fix YouTube streams that could not be resolved: update yt-dlp to 2026.12.6 and the yt-dlp-ejs challenge solver to 0.9.0 in the Snap, DEB, RPM and Flatpak packages (they were previously pinned to different versions).

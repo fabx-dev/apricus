@@ -344,3 +344,63 @@ def test_real_private_bus_roundtrip():
         timeout=20,
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+class FakePanel:
+    def __init__(self):
+        self.commands = []
+
+    def status(self):
+        return '{"version": 1}'
+
+    def command(self, name, value=0):
+        self.commands.append((name, value))
+        return name != "panel_next"
+
+
+def test_panel_status_and_command_require_the_shell(monkeypatch):
+    from gi.repository import GLib
+
+    bridge, bus, _ = fake_bridge(monkeypatch, [":1.14", ":1.14"] * 3)
+    bridge.panel = FakePanel()
+    stranger = Invocation()
+    bridge._call(bus, ":1.99", None, None, "PanelStatus", GLib.Variant("()", ()), stranger)
+    assert "not current" in stranger.error
+    assert bridge.panel.commands == []
+    status = Invocation()
+    bridge._call(bus, ":1.14", None, None, "PanelStatus", GLib.Variant("()", ()), status)
+    assert status.reply == ('{"version": 1}',)
+    command = Invocation()
+    bridge._call(
+        bus, ":1.14", None, None, "PanelCommand", GLib.Variant("(si)", ("panel_mute", 1)), command
+    )
+    assert command.reply == (True,)
+    assert bridge.panel.commands == [("panel_mute", 1)]
+
+
+def test_panel_command_reports_refusal_and_rejects_long_names(monkeypatch):
+    from gi.repository import GLib
+
+    bridge, bus, _ = fake_bridge(monkeypatch, [":1.14", ":1.14"] * 2)
+    bridge.panel = FakePanel()
+    refused = Invocation()
+    bridge._call(
+        bus, ":1.14", None, None, "PanelCommand", GLib.Variant("(si)", ("panel_next", 0)), refused
+    )
+    assert refused.reply == (False,)
+    long_name = Invocation()
+    bridge._call(
+        bus, ":1.14", None, None, "PanelCommand", GLib.Variant("(si)", ("x" * 40, 0)), long_name
+    )
+    assert long_name.error
+    assert bridge.panel.commands == [("panel_next", 0)]
+
+
+def test_panel_calls_fail_closed_without_a_panel(monkeypatch):
+    from gi.repository import GLib
+
+    bridge, bus, _ = fake_bridge(monkeypatch, [":1.14", ":1.14"])
+    bridge.panel = None
+    invocation = Invocation()
+    bridge._call(bus, ":1.14", None, None, "PanelStatus", GLib.Variant("()", ()), invocation)
+    assert "panel unavailable" in invocation.error

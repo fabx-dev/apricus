@@ -174,8 +174,8 @@ Setup:
 
 1. Native `.deb`/`.rpm` installs place the extension under `/usr/share/gnome-shell/extensions/`. For Snap/Flatpak, which cannot write host extension directories from their sandbox, run `./gnome-extension/build-zip.sh` from the source checkout root, then `./gnome-extension/install-host.sh --zip ./dist/apricus-integration@fabx-dev.zip --enable` on the host (per-user, no sudo). You may use the prepared extension ZIP instead, passing its actual path to `--zip`.
 2. For a newly installed extension that GNOME Shell does not recognize yet, log out and back in first; then enable once with `gnome-extensions enable apricus-integration@fabx-dev`.
-3. After updating an already loaded extension, log out and back in so the Shell loads revision 8.
-4. Confirm with `journalctl --user -g apricus-integration` (expect `enabled, code revision 8`).
+3. After updating an already loaded extension, log out and back in so the Shell loads revision 12.
+4. Confirm with `journalctl --user -g apricus-integration` (expect `enabled, code revision 12`).
 
 Updating works the same way: overwrite the files, then log out/in. Removing Apricus never touches `~/.local/share/gnome-shell/extensions/`; disable and delete that directory manually if desired.
 
