@@ -12,8 +12,18 @@ String.prototype.format = function (...args) {
     return this.replace(/%s/g, () => args[index++]);
 };
 class Item {
-    constructor(label) { this.label = {text: label}; this.sensitive = true; }
+    constructor(label) {
+        this.label = {text: label, clutter_text: {}, set_style() {}};
+        this.sensitive = true;
+        this.visible = true;
+        this.handlers = {};
+    }
     setSensitive(value) { this.sensitive = value; }
+    setIcon(icon) { this.icon = icon; }
+    setToggleState(value) { this.state = value; }
+    connect(event, callback) { this.handlers[event] = callback; return 1; }
+    activate() { if (this.handlers.activate) this.handlers.activate(); }
+    add_child() {}
 }
 class Button {
     constructor() {
@@ -36,7 +46,13 @@ class Button {
 }
 Button.instances = [];
 const PanelMenu = {Button};
-const PopupMenu = {PopupMenuItem: Item, PopupSeparatorMenuItem: class {}};
+const PopupMenu = {PopupMenuItem: Item, PopupImageMenuItem: Item, PopupSwitchMenuItem: Item,
+    PopupBaseMenuItem: Item, PopupSeparatorMenuItem: class {}};
+const Pango = {EllipsizeMode: {END: 3}};
+const Slider = {Slider: class {
+    constructor(value) { this.value = value; this.handlers = {}; }
+    connect(event, callback) { this.handlers[event] = callback; return 1; }
+}};
 const St = {Icon: class {}};
 let failRegistration = false;
 const Main = {panel: {addToStatusArea() {
@@ -106,6 +122,21 @@ callback(null, true);
 assert(proxy.refreshes === 1 && panel._refreshId, 'Opening refreshes status and renews lease');
 callback(null, false);
 assert(!panel._refreshId, 'Closing removes renewal timer');
+proxy.available = true;
+proxy.pending = false;
+proxy.status = {...status, controls_version: 2, title: 'Clip', mode: 'MODE_PLAYLIST',
+    volume: 30, muted: false, auto_muted: false, can_next: true, can_interact: false};
+proxy.changed();
+assert(panel._title.label.text === 'Clip', 'v2 title shown');
+assert(panel._next.visible && panel._next.sensitive, 'Next offered for a playlist');
+panel._next.activate();
+assert(proxy.commands.pop() === 'panel_next', 'Next command');
+assert(!panel._interact.visible, 'Interact hidden outside webpage mode');
+proxy.status = {...proxy.status, mode: 'MODE_WEBPAGE', can_next: false, can_interact: true};
+proxy.changed();
+assert(!panel._next.visible && panel._interact.visible && panel._interact.sensitive, 'Webpage mode menu');
+panel._interact.activate();
+assert(proxy.commands.pop() === 'web_interact', 'Interact command');
 panel.destroy();
 assert(proxy.destroyed && panel._button.destroyed && !panel._button.menu.callback, 'Menu lifecycle cleanup');
 failRegistration = true;
