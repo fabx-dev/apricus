@@ -96,3 +96,57 @@ def test_describe_failure_never_includes_messages():
         text = stream_session.describe_failure(error)
     assert text == "RuntimeError <- OSError"
     assert "SECRET" not in text and "googlevideo" not in text
+
+
+def test_stale_session_does_not_abort_startup(formats, monkeypatch):
+    """A prepared session whose local job now answers 503 must not fail startup."""
+    from urllib.error import HTTPError
+
+    def wait_local(uri, timeout):
+        if uri == "http://127.0.0.1:1/stale":
+            raise HTTPError(uri, 503, "gone", {}, None)
+
+    monkeypatch.setattr(stream_session, "wait_local", wait_local)
+    calls = []
+
+    def rpc(request):
+        if request["op"] == "session":
+            return {"result": ["http://127.0.0.1:1/stale", 1920, 1080, "x", "saving"]}
+        return _rpc(lambda v: "hls" in v, calls)(request)
+
+    result = stream_session.resolve_stream(SOURCE, 1080, "auto", rpc=rpc)
+    assert result[0] == "file:///cache/v.mkv"
+    assert calls == ["https://cdn/hls1080", "https://cdn/p360.mp4"]
+
+
+def test_stale_cache_entry_does_not_abort_startup(formats, monkeypatch):
+    from urllib.error import HTTPError
+
+    def wait_local(uri, timeout):
+        if uri == "http://127.0.0.1:1/old":
+            raise HTTPError(uri, 404, "gone", {}, None)
+
+    monkeypatch.setattr(stream_session, "wait_local", wait_local)
+    calls = []
+
+    def rpc(request):
+        if request["op"] == "lookup":
+            return {"uri": "http://127.0.0.1:1/old", "width": 1920, "height": 1080}
+        return _rpc(lambda v: False, calls)(request)
+
+    result = stream_session.resolve_stream(SOURCE, 1080, "auto", rpc=rpc, use_session=False)
+    assert result[4] == "saving"
+
+
+def test_hls_transfer_uses_mpegts_and_others_keep_matroska():
+    from types import SimpleNamespace
+
+    from apricus.stream_cache import Transfer
+
+    manager = SimpleNamespace(
+        store=SimpleNamespace(file=lambda key, res: __import__("pathlib").Path("/c/x.mkv"))
+    )
+    hls = Transfer(manager, "k", "1920x1080", "https://cdn/v", None, "auto", hls=True).command()
+    plain = Transfer(manager, "k", "1920x1080", "https://cdn/v", None, "auto").command()
+    assert hls[hls.index("-f") + 1] == "mpegts" and "-cluster_time_limit" not in hls
+    assert plain[plain.index("-f") + 1] == "matroska" and "-cluster_time_limit" in plain

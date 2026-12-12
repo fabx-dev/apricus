@@ -77,20 +77,29 @@ def resolve_stream(source, target, quality="auto", *, rpc=None, use_session=True
     rpc = rpc or cache_request
     deadline = time.monotonic() + 12
     youtube = video_id(source) is not None
+    last_error = None
     if youtube:
-        if use_session:
-            prepared = rpc({"op": "session", "source": source}).get("result")
-            if isinstance(prepared, list) and len(prepared) == 5:
-                if prepared[4] not in {"live", "streaming"}:
-                    wait_local(prepared[0], 5)
-                return tuple(prepared)
-        cached = cached_stream(source, target, quality, rpc=rpc)
-        if cached:
-            wait_local(cached["uri"], 1)
-            return cached["uri"], cached["width"], cached["height"], cached["uri"], "cached"
+        # A prepared session or cache entry can be stale (its local job finished,
+        # expired or failed and now answers 403/404/503): never let that abort
+        # startup, resolve the stream again instead.
+        try:
+            if use_session:
+                prepared = rpc({"op": "session", "source": source}).get("result")
+                if isinstance(prepared, list) and len(prepared) == 5:
+                    if prepared[4] not in {"live", "streaming"}:
+                        wait_local(prepared[0], 5)
+                    return tuple(prepared)
+            cached = cached_stream(source, target, quality, rpc=rpc)
+            if cached:
+                wait_local(cached["uri"], 1)
+                return cached["uri"], cached["width"], cached["height"], cached["uri"], "cached"
+        except Exception as error:
+            last_error = error
+            logger.info(
+                "[Stream] Stale prepared stream (%s); resolving again", describe_failure(error)
+            )
     wanted = None if quality == "best" else int(quality) if quality in ("720", "1080") else target
     formats = get_formats(source, target_height=wanted)
-    last_error = None
     remaining_formats = list(formats)
     direct = None
     for _attempt in range(2):
@@ -124,6 +133,7 @@ def resolve_stream(source, target, quality="auto", *, rpc=None, use_session=True
                     "height": height,
                     "quality": quality,
                     "retry": _attempt > 0,
+                    "hls": _is_hls(selected) or _is_hls(audio_format),
                     "video_headers": selected.get("http_headers", {}),
                     "audio_headers": audio_format.get("http_headers", {}),
                 }

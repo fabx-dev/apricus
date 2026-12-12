@@ -220,8 +220,10 @@ class DiskCache:
 
 
 class Transfer:
-    def __init__(self, manager, key, resolution, video, audio, quality, headers=None):
+    def __init__(self, manager, key, resolution, video, audio, quality, headers=None, hls=False):
         self.manager = manager
+        # HLS input: ffmpeg 6.1 cannot remux it into Matroska ("unknown timestamp").
+        self.hls = bool(hls)
         self.key, self.resolution = key, resolution
         self.video, self.audio, self.quality = video, audio, quality
         self.headers = headers or [{}, {}]
@@ -348,14 +350,12 @@ class Transfer:
             "1:a:0" if len(urls) > 1 else "0:a?",
             "-c",
             "copy",
-            "-f",
-            "matroska",
-            "-cluster_time_limit",
-            "1000",
-            "-flush_packets",
-            "1",
-            str(self.path),
         ]
+        if self.hls:
+            command += ["-f", "mpegts"]
+        else:
+            command += ["-f", "matroska", "-cluster_time_limit", "1000"]
+        command += ["-flush_packets", "1", str(self.path)]
         return command
 
     def validate(self):
@@ -463,7 +463,16 @@ class CacheManager:
                     ]
                     for old in stale:
                         old.abort.set()
-                job = Transfer(self, key, resolution, video, audio, quality, headers)
+                job = Transfer(
+                    self,
+                    key,
+                    resolution,
+                    video,
+                    audio,
+                    quality,
+                    headers,
+                    hls=request.get("hls") is True,
+                )
                 self.jobs[identity] = job
                 self.store.pending.add(key)
                 self.pool.submit(job.run)
