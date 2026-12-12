@@ -149,7 +149,7 @@ License:        GPL-3.0-or-later
 URL:            https://github.com/fabx-dev/apricus
 BuildArch:      ${RPM_ARCH}
 
-Requires:       python3 >= 3.10
+Requires:       python3 >= 3.11
 Requires:       python3-gobject
 Requires:       python3-cairo
 Requires:       python3-dbus
