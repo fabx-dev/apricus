@@ -80,6 +80,7 @@ class PlayerView:
     playback_state = "playing"
     is_paused_by_user = False
     last_error = ""
+    stream_status = '{"items": []}'
 
     def __getattr__(self, _name):
         return lambda *_args: None

@@ -15,12 +15,19 @@ Covers:
   (GTK3 behavior in control.py:on_set_as).
 """
 
+import atexit
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
+import tempfile
 
 import pytest
+
+# Subprocess checks must never read or write the real ~/.cache/apricus.
+_TEST_CACHE = tempfile.mkdtemp(prefix="apricus-test-cache-")
+atexit.register(shutil.rmtree, _TEST_CACHE, ignore_errors=True)
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -464,6 +471,7 @@ def sidebar_builds_four_rows_and_pages():
 
     Adw.init()
     obj = app.ControlPanel.__new__(app.ControlPanel)
+    obj.config = {}
     obj.version = "test"
     container = obj._build_sidebar()
     sidebar = container.get_first_child()
@@ -542,7 +550,7 @@ def library_add_all_appends_store_paths():
 
 @check
 def stream_url_check_accepts_and_rejects():
-    import apricus.gui.gtk4app as appmod
+    import apricus.yt_utils as yu
 
     class _FakeYdl:
         def __init__(self, *a, **k):
@@ -557,28 +565,44 @@ def stream_url_check_accepts_and_rejects():
         def extract_info(self, url, download=False):
             if "bad" in url:
                 raise ValueError("ERROR: Unsupported URL")
+            return {
+                "title": "T",
+                "formats": [
+                    {
+                        "format_id": "1",
+                        "vcodec": "avc1",
+                        "acodec": "none",
+                        "height": 1080,
+                        "width": 1920,
+                        "url": "https://example.invalid/v",
+                    }
+                ],
+            }
 
-    class _FakeYtDlp:
-        YoutubeDL = _FakeYdl
-
-    old = appmod.yt_dlp
-    appmod.yt_dlp = _FakeYtDlp()
+    old = yu.youtube_dl.YoutubeDL
+    yu.youtube_dl.YoutubeDL = _FakeYdl
     try:
         obj, _ = _panel(_base_config(), [])
         assert obj._check_stream_url("https://www.youtube.com/watch?v=ok") is None
         error = obj._check_stream_url("https://bad.example/x")
         assert error, "invalid URL must produce an error message"
+        # A valid YouTube id is prepared by the server: no GUI extraction.
+        calls = []
+        yu.youtube_dl.YoutubeDL = lambda *a, **k: calls.append(a) or _FakeYdl()
+        assert obj._check_stream_url("https://youtu.be/HbH-k6Us7UQ") is None
+        assert not calls, "valid YouTube ids must not be extracted by the GUI"
     finally:
-        appmod.yt_dlp = old
+        yu.youtube_dl.YoutubeDL = old
 
 
 @check
 def stream_callsites_share_js_runtime_options():
-    """Both gtk4app yt-dlp call-sites must use the shared base_options()
-    (regression: a new call-site forgetting the runtime silently degrades
-    extraction). js_runtimes is pinned only when a Deno binary is known;
-    otherwise the key is omitted so yt-dlp keeps its PATH discovery."""
-    import apricus.gui.gtk4app as appmod
+    """The GUI stream-check and info paths must go through the shared
+    yt_utils options (regression: a new call-site forgetting the runtime
+    silently degrades extraction). js_runtimes is pinned only when a Deno
+    binary is known; otherwise the key is omitted so yt-dlp keeps its PATH
+    discovery."""
+    import apricus.yt_utils as yu
     from apricus.yt_utils import js_runtime_options
 
     seen = []
@@ -596,11 +620,8 @@ def stream_callsites_share_js_runtime_options():
         def extract_info(self, url, download=False):
             return {"title": "T", "formats": []}
 
-    class _RecordingYtDlp:
-        YoutubeDL = _RecordingYdl
-
-    old = appmod.yt_dlp
-    appmod.yt_dlp = _RecordingYtDlp()
+    old = yu.youtube_dl.YoutubeDL
+    yu.youtube_dl.YoutubeDL = _RecordingYdl
     try:
         obj, _ = _panel(_base_config(), [])
         expected_js = js_runtime_options()
@@ -617,7 +638,7 @@ def stream_callsites_share_js_runtime_options():
         assert seen and seen[-1].get("noplaylist") is True, seen
         assert seen[-1].get("quiet") is True, "info path keeps quiet"
     finally:
-        appmod.yt_dlp = old
+        yu.youtube_dl.YoutubeDL = old
 
 
 @check
@@ -1580,6 +1601,7 @@ def hero_parity_streaming_webpage():
 
     Adw.init()
     obj = app.ControlPanel.__new__(app.ControlPanel)
+    obj.config = {}
     # Hold page references: dropping them lets GC unparent the widgets.
     obj._held_pages = [obj._streaming_page(), obj._webpage_page()]
 
@@ -3515,7 +3537,7 @@ def signature_detects_item_change():
     obj.config = dict(base, playlist_position={"Default": 1})
     after = obj._transport_signature(srv)
     assert before != after, (before, after)
-    assert after[-1] == "/v/b.mp4", after
+    assert "/v/b.mp4" in after, after
 
 
 @check
@@ -3666,6 +3688,7 @@ def _run(check):
 
     env = dict(os.environ)
     env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
+    env["XDG_CACHE_HOME"] = tempfile.mkdtemp(dir=_TEST_CACHE)
     # No display needed: no widget is ever instantiated.
     env.pop("DISPLAY", None)
     env.pop("WAYLAND_DISPLAY", None)
@@ -3756,6 +3779,8 @@ def _run_display(check):
         pytest.skip("needs a display (run under Xvfb)")
     env = dict(os.environ)
     env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
+    # No cache override here: a fresh XDG_CACHE_HOME forces fontconfig/Mesa to
+    # rebuild their caches for every GTK subprocess (minutes, not seconds).
     proc = subprocess.run(
         [sys.executable, "-c", DRIVER, check],
         capture_output=True,
