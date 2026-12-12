@@ -41,6 +41,14 @@
   </screenshots>
 
   <releases>
+    <release version="2.1.1" date="2026-12-12" type="stable">
+      <description>
+        <ul>
+          <li>Fix YouTube streams that could not be resolved by updating yt-dlp and its challenge solver</li>
+          <li>Python 3.11 or newer is now required</li>
+        </ul>
+      </description>
+    </release>
     <!-- Release date confirmed by the maintainer; publication is separately authorized. -->
     <release version="2.1.0" date="2026-11-04" type="stable">
       <description>
