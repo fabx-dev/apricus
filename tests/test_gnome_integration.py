@@ -1029,3 +1029,94 @@ def test_shell_imports_match_installed_runtime():
         "installed Shell does not export PACKAGE_VERSION by name"
     )
     assert "export default" not in source, "installed Shell unexpectedly gained a default export"
+
+
+def _stub_tools(tmp_path, *, shell_knows_extension):
+    """Fake gsettings (file-backed) and gnome-extensions; never touches dconf."""
+    import stat
+
+    bin_dir = tmp_path / "bin"
+    state = tmp_path / "dconf"
+    bin_dir.mkdir()
+    state.mkdir()
+    gsettings = bin_dir / "gsettings"
+    gsettings.write_text(
+        "#!/bin/bash\n"
+        f'STATE="{state}"\n'
+        'if [ "$1" = get ]; then\n'
+        '  cat "$STATE/$3" 2>/dev/null || echo "@as []"\n'
+        'elif [ "$1" = set ]; then\n'
+        '  printf "%s" "$4" > "$STATE/$3"\n'
+        "else exit 2; fi\n"
+    )
+    extensions = bin_dir / "gnome-extensions"
+    extensions.write_text("#!/bin/bash\n" + ("exit 0\n" if shell_knows_extension else "exit 1\n"))
+    for tool in (gsettings, extensions):
+        tool.chmod(tool.stat().st_mode | stat.S_IXUSR)
+    return bin_dir, state
+
+
+def _run_enable(tmp_path, bin_dir):
+    import subprocess
+
+    repo = pathlib.Path(__file__).resolve().parent.parent
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    env = dict(os.environ, HOME=str(home), PATH=f"{bin_dir}:{os.environ['PATH']}")
+    # Defense in depth: even a real gsettings/gnome-extensions reached by
+    # mistake cannot touch the user's dconf or any session bus.
+    env["GSETTINGS_BACKEND"] = "memory"
+    env.pop("DBUS_SESSION_BUS_ADDRESS", None)
+    proc = subprocess.run(
+        ["bash", str(repo / "gnome-extension" / "install-host.sh"), "--enable"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env=env,
+    )
+    assert proc.returncode == 0, proc.stderr
+    return proc.stdout
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (None, f"['{EXTENSION_UUID}']"),
+        ("@as []", f"['{EXTENSION_UUID}']"),
+        ("['ding@rastersoft.com']", f"['ding@rastersoft.com', '{EXTENSION_UUID}']"),
+        (f"['{EXTENSION_UUID}']", f"['{EXTENSION_UUID}']"),
+    ],
+)
+def test_installer_enables_for_next_login_when_shell_does_not_know_it(tmp_path, before, after):
+    bin_dir, state = _stub_tools(tmp_path, shell_knows_extension=False)
+    if before is not None:
+        (state / "enabled-extensions").write_text(before)
+    out = _run_enable(tmp_path, bin_dir)
+    assert (state / "enabled-extensions").read_text() == after
+    assert "nothing else to do" in out
+    assert "then run: gnome-extensions enable" not in out
+
+
+def test_installer_clears_a_previous_disable(tmp_path):
+    bin_dir, state = _stub_tools(tmp_path, shell_knows_extension=False)
+    (state / "disabled-extensions").write_text(f"['other@x', '{EXTENSION_UUID}']")
+    _run_enable(tmp_path, bin_dir)
+    assert (state / "disabled-extensions").read_text() == "['other@x']"
+    (state / "disabled-extensions").write_text(f"['{EXTENSION_UUID}']")
+    _run_enable(tmp_path, bin_dir)
+    assert (state / "disabled-extensions").read_text() == "[]"
+
+
+def test_installer_uses_gnome_extensions_when_the_shell_knows_it(tmp_path):
+    bin_dir, state = _stub_tools(tmp_path, shell_knows_extension=True)
+    out = _run_enable(tmp_path, bin_dir)
+    assert "Enabled. Log out and back in" in out
+    assert not (state / "enabled-extensions").exists()
+
+
+def test_installer_reports_when_it_cannot_enable(tmp_path):
+    bin_dir, _state = _stub_tools(tmp_path, shell_knows_extension=False)
+    (bin_dir / "gsettings").write_text("#!/bin/bash\nexit 1\n")
+    out = _run_enable(tmp_path, bin_dir)
+    assert "could not be enabled automatically" in out
+    assert "gnome-extensions enable" in out

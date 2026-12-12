@@ -105,16 +105,38 @@ done < <(find "$SRC_DIR" -type f ! -name '*.sh' ! -path "$SRC_DIR/extension.js" 
 install_file "$SRC_DIR/extension.js" "$DEST_DIR/extension.js"
 echo "Installed $UUID to $DEST_DIR"
 
+# A freshly installed extension is unknown to the running Shell until the next
+# login, so `gnome-extensions enable` fails on a first install. GNOME turns on
+# every UUID listed in org.gnome.shell enabled-extensions once it discovers it,
+# so record the choice there directly: no second manual step after login.
+enable_for_next_login() {
+    command -v gsettings >/dev/null 2>&1 || return 1
+    current="$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null)" || return 1
+    case "$current" in
+        *"'$UUID'"*) ;;
+        "@as []"|"[]")
+            gsettings set org.gnome.shell enabled-extensions "['$UUID']" || return 1 ;;
+        *)
+            gsettings set org.gnome.shell enabled-extensions "${current%]}, '$UUID']" || return 1 ;;
+    esac
+    disabled="$(gsettings get org.gnome.shell disabled-extensions 2>/dev/null)" || return 0
+    case "$disabled" in
+        *"'$UUID'"*)
+            cleaned="$(printf '%s' "$disabled" \
+                | sed -e "s/'$UUID', //" -e "s/, '$UUID'//" -e "s/'$UUID'//")"
+            gsettings set org.gnome.shell disabled-extensions "$cleaned" || true ;;
+    esac
+    return 0
+}
+
 if [ "$ENABLE" -eq 1 ]; then
-    if command -v gnome-extensions >/dev/null 2>&1; then
-        if gnome-extensions enable "$UUID"; then
-            echo "Enabled. Log out and back in so GNOME Shell loads it."
-        else
-            echo "Installed, but enabling failed (Shell may not know it yet)."
-            echo "Log out and back in, then run: gnome-extensions enable $UUID"
-        fi
+    if command -v gnome-extensions >/dev/null 2>&1 && gnome-extensions enable "$UUID" 2>/dev/null; then
+        echo "Enabled. Log out and back in so GNOME Shell loads it."
+    elif enable_for_next_login; then
+        echo "Enabled for your next login. Log out and back in: nothing else to do."
     else
-        echo "gnome-extensions not found; enable it from the Extensions app."
+        echo "Installed, but it could not be enabled automatically."
+        echo "Log out and back in, then run: gnome-extensions enable $UUID"
     fi
 else
     echo "To enable: gnome-extensions enable $UUID (then log out and back in)."

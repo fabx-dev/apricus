@@ -174,18 +174,15 @@ Setup:
 
 1. Native `.deb`/`.rpm` installs place the extension under `/usr/share/gnome-shell/extensions/`; nothing to install.
    For Snap/Flatpak, which cannot write host extension directories from their sandbox, Apricus offers to set it up the first time you open it on GNOME Wayland (and again when a newer extension is bundled): choose **Install extension** and run the one command it shows in a terminal on the host (per-user, no sudo). The same step is available later in **Settings**.
-   Snap users can also skip the app and copy the extension straight from the installed Snap, with no source checkout:
+   Snap users can also skip the app and run the installer shipped inside the Snap, with no source checkout, no ZIP and no `sudo`:
 
    ```sh
-   rm -rf ~/.local/share/gnome-shell/extensions/apricus-integration@fabx-dev \
-     && mkdir -p ~/.local/share/gnome-shell/extensions \
-     && cp -rT --no-preserve=mode /snap/apricus/current/usr/share/gnome-shell/extensions/apricus-integration@fabx-dev \
-          ~/.local/share/gnome-shell/extensions/apricus-integration@fabx-dev
+   bash /snap/apricus/current/usr/share/apricus/gnome-extension/install-host.sh --enable
    ```
 
-   Run the same command again after updating the Snap to refresh the extension. This direct copy does not write the status receipt that the in-app flow uses, so Settings may keep showing the extension as not installed; use the in-app command if you want Apricus to track its status.
+   Run the same command again after updating the Snap to refresh the extension. It copies the extension into `~/.local/share/gnome-shell/extensions/` and marks it as enabled, so after the next login it turns on by itself. It does not write the status receipt that the in-app flow uses, so Settings may keep showing the extension as not installed until the extension reports to the running server; use the in-app command if you want Apricus to track the status before the first login.
    From a source checkout you can also run `./gnome-extension/build-zip.sh`, then `./gnome-extension/install-host.sh --zip ./dist/apricus-integration@fabx-dev.zip --enable`.
-2. For a newly installed extension that GNOME Shell does not recognize yet, log out and back in first; then enable once with `gnome-extensions enable apricus-integration@fabx-dev`.
+2. GNOME Shell does not recognize a newly installed extension until the next login. The installer's `--enable` records the choice in `org.gnome.shell enabled-extensions`, so after logging out and back in the extension starts on its own; if the installer reports that it could not enable it, run `gnome-extensions enable apricus-integration@fabx-dev` once after the login.
 3. After updating an already loaded extension, log out and back in so the Shell loads revision 12.
 4. Confirm with `journalctl --user -g apricus-integration` (expect `enabled, code revision 12`).
 
