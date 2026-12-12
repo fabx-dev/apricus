@@ -2,6 +2,7 @@
 """Prepare one stable stream before making it visible; never upscale/reselect mid-play."""
 
 import json
+import logging
 import threading
 import time
 from pathlib import Path
@@ -11,6 +12,8 @@ from urllib.request import ProxyHandler, Request, build_opener
 from apricus.commons import DBUS_NAME_SERVER
 from apricus.stream_cache import video_id
 from apricus.yt_utils import get_best_audio, get_formats, select_stream_video
+
+logger = logging.getLogger(__name__)
 
 
 def cache_request(request):
@@ -56,6 +59,10 @@ def wait_local(uri, timeout):
             raise RuntimeError("Media buffer unavailable")
 
 
+def _is_hls(fmt):
+    return str(fmt.get("protocol") or "").startswith("m3u8")
+
+
 def resolve_stream(source, target, quality="auto", *, rpc=None, use_session=True):
     """Cache-first startup; one upstream transfer feeds both player and disk."""
     rpc = rpc or cache_request
@@ -76,7 +83,10 @@ def resolve_stream(source, target, quality="auto", *, rpc=None, use_session=True
     formats = get_formats(source, target_height=wanted)
     last_error = None
     remaining_formats = list(formats)
+    direct = None
     for _attempt in range(2):
+        if not remaining_formats:
+            break
         video, width, height = select_stream_video(remaining_formats, target, quality)
         selected = next((f for f in remaining_formats if f.get("url") == video), {})
         if selected.get("acodec") not in (None, "none"):
@@ -92,6 +102,8 @@ def resolve_stream(source, target, quality="auto", *, rpc=None, use_session=True
         if not width or not height:
             raise ValueError("Video resolution is not available")
         audio_format = next((f for f in remaining_formats if f.get("url") == audio), {})
+        if direct is None:
+            direct = (video, width, height, audio)
         try:
             prepared = rpc(
                 {
@@ -115,9 +127,19 @@ def resolve_stream(source, target, quality="auto", *, rpc=None, use_session=True
             return uri, width, height, uri, "cached" if prepared.get("cached") else "saving"
         except Exception as error:
             last_error = error
-            remaining_formats = [f for f in remaining_formats if f.get("url") != video]
+            failed = {video}
+            if _is_hls(selected):
+                # A failed HLS copy (e.g. ffmpeg 6.1 cannot remux it) will fail for
+                # every HLS rendition: move on to a different delivery method.
+                failed |= {f.get("url") for f in remaining_formats if _is_hls(f)}
+            remaining_formats = [f for f in remaining_formats if f.get("url") not in failed]
             if time.monotonic() >= deadline or not remaining_formats:
                 break
+    if direct is not None:
+        # Nothing could be verified or cached: play the upstream stream directly
+        # instead of leaving the previous wallpaper on screen.
+        logger.warning("[Stream] Cache preparation failed; playing the upstream stream directly")
+        return direct[0], direct[1], direct[2], direct[3], "streaming"
     raise RuntimeError("No verified video input was available before startup") from last_error
 
 
