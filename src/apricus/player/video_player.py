@@ -601,6 +601,7 @@ class VideoPlayer(BasePlayer):
     """
     <node>
     <interface name='io.github.fabx_dev.apricus.player'>
+        <method name='next_item'/>
         <property name="mode" type="s" access="read"/>
         <property name="data_source" type="a{ss}" access="readwrite"/>
         <property name="volume" type="i" access="readwrite"/>
@@ -730,7 +731,9 @@ class VideoPlayer(BasePlayer):
     def _switch_media_main(self, mode, generation=None):
         if generation is not None and generation != self._source_generation:
             return False
+        effective_mute = self.is_mute
         self.reload_config()
+        self.config[CONFIG_KEY_MUTE] = effective_mute
         self._source_switch_pending = False
         self._apply_source(self.config[CONFIG_KEY_DATA_SOURCE])
         perf.mark(f"player: switched [{mode}]")
@@ -950,6 +953,11 @@ class VideoPlayer(BasePlayer):
                 window.play()
         finally:
             window._transitioning = False
+
+    def next_item(self):
+        """Advance all monitor queues through the existing policy-aware path."""
+        for window in list(self.windows.values()):
+            self._on_media_end(window)
 
     def _on_media_end(self, window):
         """Advance the queue. Invoked on the GTK main thread via idle_add."""

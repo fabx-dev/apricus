@@ -131,6 +131,11 @@ class ServiceProxy:
     """Client proxy mirroring pydbus attribute/method access."""
 
     _METHODS = {
+        "GetPanelStatus",
+        "panel_volume",
+        "panel_mute",
+        "panel_next",
+        "next_item",
         "null",
         "video",
         "stream",
