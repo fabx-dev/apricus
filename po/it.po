@@ -1057,3 +1057,27 @@ msgstr "L'accesso allo stato delle finestre non è stato verificato in Flatpak"
 #: src/apricus/gui/gtk4app.py
 msgid "Requires the Apricus GNOME extension on Wayland"
 msgstr "Richiede l'estensione GNOME di Apricus su Wayland"
+
+#: src/apricus/gui/gtk4app.py
+msgid "Set up the Apricus GNOME extension"
+msgstr "Configura l’estensione GNOME di Apricus"
+
+#: src/apricus/gui/gtk4app.py
+msgid "The extension keeps animated wallpapers behind your desktop icons."
+msgstr "L’estensione mantiene gli sfondi animati dietro le icone del desktop."
+
+#: src/apricus/gui/gtk4app.py
+msgid "Later"
+msgstr "Più tardi"
+
+#: src/apricus/gui/gtk4app.py
+msgid "Install extension"
+msgstr "Installa estensione"
+
+#: src/apricus/gui/gtk4app.py
+msgid "Update extension"
+msgstr "Aggiorna estensione"
+
+#: src/apricus/gui/gtk4app.py
+msgid "Run in a terminal, then log out and back in"
+msgstr "Esegui in un terminale, poi esci dalla sessione e rientra"

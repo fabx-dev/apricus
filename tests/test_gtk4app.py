@@ -2674,6 +2674,9 @@ def host_install_rows_guide_sandbox_setup():
         def set_subtitle(self, text):
             states[self._name] = text
 
+        def set_title(self, text):
+            pass
+
         def set_visible(self, visible):
             states[self._name + ":visible"] = visible
 
@@ -2779,6 +2782,59 @@ def host_install_rows_guide_sandbox_setup():
             sys.modules["apricus.gnome_shell"] = old_mod
         else:
             sys.modules.pop("apricus.gnome_shell", None)
+
+
+@check
+def extension_setup_prompt_remembers_app_version():
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    from types import SimpleNamespace
+    from unittest.mock import Mock, patch
+
+    from apricus import gnome_shell
+    from apricus.gui import gtk4app
+
+    panel = SimpleNamespace(
+        version="2.1.1",
+        window=object(),
+        _select_section=Mock(),
+        _on_prepare_host_install=Mock(side_effect=[False, True]),
+    )
+    show = gtk4app.ControlPanel._maybe_prompt_extension_install
+    with (
+        TemporaryDirectory() as directory,
+        patch.object(gtk4app, "is_gnome", return_value=True),
+        patch.object(gtk4app, "is_wayland", return_value=True),
+        patch.object(gtk4app, "is_snap", return_value=True),
+        patch.object(gtk4app.Adw, "AlertDialog") as dialog,
+        patch.object(gnome_shell, "host_export_dir", return_value=directory),
+        patch.object(gnome_shell, "bundled_extension_source", return_value=directory),
+        patch.object(gnome_shell, "bundled_extension_version", return_value=3),
+        patch.object(gnome_shell, "bundled_installer_path", return_value="install-host.sh"),
+        patch.object(gnome_shell, "integration_status", return_value=("active", {})) as status,
+    ):
+        show(panel)
+        dialog.assert_not_called()
+        status.return_value = ("error", {})
+        show(panel)
+        response = dialog.return_value.connect.call_args.args[1]
+        marker = Path(directory) / "setup-prompt-version"
+        response(None, "install")
+        assert not marker.exists()
+        response(None, "install")
+        assert marker.read_text() == "2.1.1"
+        panel._select_section.assert_called_with("settings")
+        panel._on_prepare_host_install.assert_called_with(None, install=True)
+        show(panel)
+        assert dialog.call_count == 1
+
+        panel.version = "2.1.2"
+        status.return_value = ("active", {"receipt": {"verified": True, "extension_version": 2}})
+        show(panel)
+        assert dialog.call_count == 2
+        dialog.return_value.add_response.assert_called_with("install", "Update extension")
+        dialog.return_value.connect.call_args.args[1](None, "later")
+        assert marker.read_text() == "2.1.2"
 
 
 @check
@@ -3712,6 +3768,10 @@ def test_apply_sends_edited_queue_not_stale_config():
 
 def test_integration_timer_uses_gtk4_window_api():
     _run("integration_timer_uses_gtk4_window_api")
+
+
+def test_extension_setup_prompt_remembers_app_version():
+    _run("extension_setup_prompt_remembers_app_version")
 
 
 def test_static_flag_toasts_and_persists():

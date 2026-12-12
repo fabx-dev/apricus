@@ -172,7 +172,19 @@ Apricus ships a companion extension, `apricus-integration@fabx-dev` (source in `
 
 Setup:
 
-1. Native `.deb`/`.rpm` installs place the extension under `/usr/share/gnome-shell/extensions/`. For Snap/Flatpak, which cannot write host extension directories from their sandbox, run `./gnome-extension/build-zip.sh` from the source checkout root, then `./gnome-extension/install-host.sh --zip ./dist/apricus-integration@fabx-dev.zip --enable` on the host (per-user, no sudo). You may use the prepared extension ZIP instead, passing its actual path to `--zip`.
+1. Native `.deb`/`.rpm` installs place the extension under `/usr/share/gnome-shell/extensions/`; nothing to install.
+   For Snap/Flatpak, which cannot write host extension directories from their sandbox, Apricus offers to set it up the first time you open it on GNOME Wayland (and again when a newer extension is bundled): choose **Install extension** and run the one command it shows in a terminal on the host (per-user, no sudo). The same step is available later in **Settings**.
+   Snap users can also skip the app and copy the extension straight from the installed Snap, with no source checkout:
+
+   ```sh
+   rm -rf ~/.local/share/gnome-shell/extensions/apricus-integration@fabx-dev \
+     && mkdir -p ~/.local/share/gnome-shell/extensions \
+     && cp -rT --no-preserve=mode /snap/apricus/current/usr/share/gnome-shell/extensions/apricus-integration@fabx-dev \
+          ~/.local/share/gnome-shell/extensions/apricus-integration@fabx-dev
+   ```
+
+   Run the same command again after updating the Snap to refresh the extension. This direct copy does not write the status receipt that the in-app flow uses, so Settings may keep showing the extension as not installed; use the in-app command if you want Apricus to track its status.
+   From a source checkout you can also run `./gnome-extension/build-zip.sh`, then `./gnome-extension/install-host.sh --zip ./dist/apricus-integration@fabx-dev.zip --enable`.
 2. For a newly installed extension that GNOME Shell does not recognize yet, log out and back in first; then enable once with `gnome-extensions enable apricus-integration@fabx-dev`.
 3. After updating an already loaded extension, log out and back in so the Shell loads revision 8.
 4. Confirm with `journalctl --user -g apricus-integration` (expect `enabled, code revision 8`).
