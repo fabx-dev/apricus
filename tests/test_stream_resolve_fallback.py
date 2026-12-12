@@ -84,3 +84,15 @@ def test_nothing_to_play_still_raises(monkeypatch):
     monkeypatch.setattr(stream_session, "get_formats", lambda *a, **k: [])
     with pytest.raises(RuntimeError):
         stream_session.resolve_stream(SOURCE, 1080, "auto", rpc=lambda r: {}, use_session=False)
+
+
+def test_describe_failure_never_includes_messages():
+    try:
+        try:
+            raise OSError("https://rr1.googlevideo.com/videoplayback?sig=SECRET")
+        except OSError as inner:
+            raise RuntimeError("Incomplete media") from inner
+    except RuntimeError as error:
+        text = stream_session.describe_failure(error)
+    assert text == "RuntimeError <- OSError"
+    assert "SECRET" not in text and "googlevideo" not in text

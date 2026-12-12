@@ -1195,9 +1195,11 @@ class ApricusServer:
                     use_session=False,
                 )
             except Exception as error:
+                from apricus.stream_session import describe_failure
+
                 logger.warning(
                     "[Stream] Startup preparation failed (%s); previous wallpaper retained",
-                    type(error).__name__,
+                    describe_failure(error),
                 )
             GLib.idle_add(self._finish_stream_startup, epoch, source, monitor, result)
 

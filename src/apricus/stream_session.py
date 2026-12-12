@@ -59,6 +59,15 @@ def wait_local(uri, timeout):
             raise RuntimeError("Media buffer unavailable")
 
 
+def describe_failure(error):
+    """Exception class chain only: messages can carry signed media URLs."""
+    names = []
+    while error is not None and len(names) < 4:
+        names.append(type(error).__name__)
+        error = error.__cause__ or error.__context__
+    return " <- ".join(names)
+
+
 def _is_hls(fmt):
     return str(fmt.get("protocol") or "").startswith("m3u8")
 

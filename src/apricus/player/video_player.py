@@ -839,7 +839,10 @@ class VideoPlayer(BasePlayer):
                     result, error = None, None
                     try:
                         result = resolve_stream(source, target_height, quality)
-                    except Exception:
+                    except Exception as failure:
+                        from apricus.stream_session import describe_failure
+
+                        logger.warning("[Stream] Preparation error: %s", describe_failure(failure))
                         error = "Could not prepare the video. Please try again."
                     GLib.idle_add(
                         self._install_prepared_stream, epoch, source, targets, result, error
