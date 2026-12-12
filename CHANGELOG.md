@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.1 — 2026-12-12
+
+- Fix YouTube streams that could not be resolved: update yt-dlp to 2026.12.6 and the yt-dlp-ejs challenge solver to 0.9.0 in the Snap, DEB, RPM and Flatpak packages (they were previously pinned to different versions).
+- The minimum Python version is now 3.11 (required by the new yt-dlp). DEB/RPM require `python3 >= 3.11`.
+
 ## 2.1.0 — 2026-11-04
 
 - Web Page: same-window interaction with Shell-owned Done and a temporary exit shortcut displayed on that control (prefer Super+Ctrl+Shift+F12, with conflict-checked F11/F10 alternatives); no browser or WebView replacement. Bounded visible strict-Snap acceptance passed on x14, followed by x15 status-message acceptance. Native and additional-platform coverage is separate.
