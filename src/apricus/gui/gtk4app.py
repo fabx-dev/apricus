@@ -13,6 +13,7 @@ apricus.menu or apricus.player (they pin GTK3/Gdk3 namespaces or spawn
 playback in the panel process).
 """
 
+import hashlib
 import json
 import logging
 import os
@@ -42,11 +43,13 @@ from apricus.commons import (
     CONFIG_KEY_STATIC_WALLPAPER,
     CONFIG_KEY_STREAM_FAVORITES,
     CONFIG_KEY_STREAM_HISTORY,
+    CONFIG_KEY_STREAM_QUALITY,
     CONFIG_KEY_VIDEO_DIR,
     CONFIG_KEY_VOLUME,
     CONFIG_KEY_WEB_FAVORITES,
     CONFIG_KEY_WEB_HISTORY,
     CONFIG_PATH,
+    DBUS_NAME_PLAYER,
     DBUS_NAME_SERVER,
     LOGGER_NAME,
     MODE_NULL,
@@ -55,6 +58,7 @@ from apricus.commons import (
     MODE_VIDEO,
     MODE_WEBPAGE,
     PROJECT,
+    STREAM_QUALITIES,
     resolve_video_dir,
 )
 from apricus.utils import (
@@ -68,8 +72,7 @@ from apricus.utils import (
     setup_autostart,
     setup_logging,
 )
-from apricus.yt_utils import base_options
-from apricus.yt_utils import youtube_dl as yt_dlp
+from apricus.yt_utils import extract_stream_info
 
 
 class _LazyRequests:
@@ -168,6 +171,10 @@ class ControlPanel(Adw.Application):
         from apricus.gnome_bridge import stop
 
         stop()
+        quality_request = getattr(self, "_quality_request", None)
+        if quality_request:
+            quality_request.cancel()
+        self._quality_epoch = getattr(self, "_quality_epoch", 0) + 1
         pool = getattr(self, "_stream_thumb_pool", None)
         if pool is not None:
             pool.shutdown(wait=False, cancel_futures=True)
@@ -193,7 +200,7 @@ class ControlPanel(Adw.Application):
             self.window = Adw.ApplicationWindow(application=self)
             self.window.set_icon_name(PROJECT)
             self.window.set_title("Apricus")
-            self.window.set_default_size(900, 600)
+            self.window.set_default_size(900, 850)
             self.stack = Adw.ViewStack()
             self.stack.add_titled(self._library_page(), "library", _("Library"))
             self.stack.add_titled(self._playlist_page(), "playlist", _("Playlist"))
@@ -1413,6 +1420,7 @@ class ControlPanel(Adw.Application):
         self.np_folder_btn.set_valign(Gtk.Align.CENTER)
         self.np_folder_btn.connect("clicked", self.on_np_open_folder)
         self.np_detail_rows["line4"].add_suffix(self.np_folder_btn)
+        self.np_stream_quality_row = self.np_detail_rows["line4"]
         content.append(self.np_details)
         self.np_queue_group = Adw.PreferencesGroup()
         self.np_queue_group.set_title(_("Up next"))
@@ -1851,7 +1859,7 @@ class ControlPanel(Adw.Application):
         info = {
             "line1": ("Title", "—", "applications-multimedia-symbolic"),
             "line2": ("Site", self._display_source(url), "web-browser-symbolic"),
-            "line3": ("Duration", "Live", "alarm-symbolic"),
+            "line3": ("Duration", "—", "alarm-symbolic"),
             "line4": ("Link", url, "web-browser-symbolic"),
         }
         thumb_url = None
@@ -1860,8 +1868,21 @@ class ControlPanel(Adw.Application):
             if cached and cached[0] == url and (time.time() - cached[1]) < 120:
                 meta = cached[2]
             else:
-                with yt_dlp.YoutubeDL(base_options(quiet=True)) as ydl:
-                    meta = ydl.extract_info(url, download=False) or {}
+                from apricus.stream_cache import video_id
+                from apricus.yt_utils import get_cached_meta
+
+                if video_id(url) is not None:
+                    # The server owns discovery. UI reads metadata only, avoiding
+                    # another set of YouTube requests during automatic startup.
+                    meta = get_cached_meta(url) or {}
+                    if not meta:
+                        history = self.config.get(CONFIG_KEY_STREAM_HISTORY, [])
+                        entry = next(
+                            (e for e in history if video_id(e.get("url", "")) == video_id(url)), {}
+                        )
+                        meta = {"title": entry.get("title")}
+                else:
+                    meta = extract_stream_info(url, quiet=True)
                 self._stream_meta_cache = (url, time.time(), meta)
             title = meta.get("title")
             if title:
@@ -1873,16 +1894,11 @@ class ControlPanel(Adw.Application):
                     f"{self._display_source(url)} — {uploader}",
                     "web-browser-symbolic",
                 )
+            if meta.get("is_live"):
+                info["line3"] = ("Duration", _("Live"), "alarm-symbolic")
             duration = meta.get("duration")
             if duration is not None:
                 info["line3"] = ("Duration", self._fmt_duration(duration), "alarm-symbolic")
-            height = meta.get("height")
-            formats = meta.get("formats") or []
-            if height is None:
-                heights = [f.get("height") for f in formats if f.get("height")]
-                height = max(heights) if heights else None
-            if height:
-                info["line4"] = ("Quality", f"{height}p", "video-display-symbolic")
             thumb_url = self._stream_thumb_url(meta)
             from apricus.stream_thumbs import is_live_meta
 
@@ -1894,6 +1910,7 @@ class ControlPanel(Adw.Application):
             )
         except Exception:  # noqa: BLE001 - rows keep safe defaults, no URL in logs
             logger.debug("[GUI4] Stream info failed")
+        info.pop("line4", None)
         GLib.idle_add(self._apply_np_details, generation, info, None)
         if thumb_url:
             try:
@@ -2166,6 +2183,44 @@ class ControlPanel(Adw.Application):
         self.stream_type_spinner.set_valign(Gtk.Align.CENTER)
         self.stream_type_row.add_suffix(self.stream_type_spinner)
         box.append(self.stream_type_row)
+        quality_group = Adw.PreferencesGroup()
+        quality_group.set_title(_("Video quality"))
+        self.stream_quality_combo = Adw.ComboRow()
+        self.stream_quality_combo.set_title(_("Preferred quality"))
+        self.stream_quality_combo.set_subtitle(
+            _("Used the next time you click Apply. Availability depends on the video.")
+        )
+        self.stream_quality_combo.set_model(
+            Gtk.StringList.new(
+                [
+                    _("Automatic (recommended)"),
+                    _("720p — lower data usage"),
+                    _("1080p — Full HD"),
+                    _("Highest available — more data usage"),
+                ]
+            )
+        )
+        quality = self.config.get(CONFIG_KEY_STREAM_QUALITY, "auto")
+        self.stream_quality_combo.set_selected(
+            STREAM_QUALITIES.index(quality) if quality in STREAM_QUALITIES else 0
+        )
+        self.stream_quality_combo.connect("notify::selected", self._on_stream_quality_changed)
+        quality_group.add(self.stream_quality_combo)
+        self.stream_quality_row = Adw.ActionRow()
+        self.stream_quality_row.set_title(_("Quality in use"))
+        self.stream_quality_row.set_subtitle(_("No active stream"))
+        self.stream_quality_row.add_prefix(Gtk.Image.new_from_icon_name("video-display-symbolic"))
+        quality_group.add(self.stream_quality_row)
+        box.append(quality_group)
+        cache_hint = Gtk.Label(
+            label=_(
+                "The last two YouTube videos are saved automatically, at each quality used. Live streams are not saved."
+            )
+        )
+        cache_hint.set_wrap(True)
+        cache_hint.set_xalign(0)
+        cache_hint.add_css_class("dim-label")
+        box.append(cache_hint)
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         row.set_halign(Gtk.Align.FILL)
         apply_btn = Gtk.Button(label=_("Apply"))
@@ -2222,6 +2277,117 @@ class ControlPanel(Adw.Application):
         vadj.connect("value-changed", self._on_stream_scroll)
         vadj.connect("changed", self._on_stream_scroll)
         return page
+
+    def _on_stream_quality_changed(self, row, _pspec=None):
+        if getattr(self, "_syncing_quality", False):
+            return
+        selected = row.get_selected()
+        if selected >= len(STREAM_QUALITIES):
+            return
+        config = ConfigUtil().load()
+        config[CONFIG_KEY_STREAM_QUALITY] = STREAM_QUALITIES[selected]
+        ConfigUtil().save(config)
+        self.config = config
+
+    def _refresh_stream_quality_status(self):
+        stream = self.config.get(CONFIG_KEY_MODE) == MODE_STREAM
+        rows = [
+            row
+            for row in (
+                getattr(self, "stream_quality_row", None),
+                getattr(self, "np_stream_quality_row", None) if stream else None,
+            )
+            if row is not None
+        ]
+        if not rows:
+            return
+        np_row = getattr(self, "np_stream_quality_row", None)
+        if np_row is not None and stream:
+            np_row.set_title(_("Quality in use"))
+            icon = getattr(self, "np_detail_icons", {}).get("line4")
+            if icon is not None:
+                icon.set_from_icon_name("video-display-symbolic")
+        combo = getattr(self, "stream_quality_combo", None)
+        if combo is not None:
+            quality = self.config.get(CONFIG_KEY_STREAM_QUALITY, "auto")
+            index = STREAM_QUALITIES.index(quality) if quality in STREAM_QUALITIES else 0
+            self._syncing_quality = True
+            combo.set_selected(index)
+            self._syncing_quality = False
+        if stream:
+            try:
+                server = self._server()
+                if server is not None and getattr(server, "stream_preparing", False):
+                    for row in rows:
+                        row.set_subtitle(_("Preparing video…"))
+                    return
+            except Exception:
+                pass
+        if not stream:
+            self._quality_epoch = getattr(self, "_quality_epoch", 0) + 1
+            for row in rows:
+                row.set_subtitle(_("No active stream"))
+            return
+        if getattr(self, "_quality_pending", False):
+            return
+        from apricus.async_rpc import call
+
+        self._quality_epoch = getattr(self, "_quality_epoch", 0) + 1
+        epoch = self._quality_epoch
+        sources = self.config.get(CONFIG_KEY_DATA_SOURCE) or {}
+        source_ids = {
+            hashlib.sha256(source.encode()).hexdigest()
+            for source in sources.values()
+            if isinstance(source, str) and source
+        }
+        if source_ids != getattr(self, "_quality_source_ids", None):
+            for row in rows:
+                row.set_subtitle(_("Quality not available yet"))
+        self._quality_source_ids = source_ids
+        self._quality_pending = True
+
+        def received(value, error):
+            self._quality_pending = False
+            self._quality_request = None
+            current_sources = self.config.get(CONFIG_KEY_DATA_SOURCE) or {}
+            current_ids = {
+                hashlib.sha256(source.encode()).hexdigest()
+                for source in current_sources.values()
+                if isinstance(source, str) and source
+            }
+            if (
+                epoch != self._quality_epoch
+                or self.config.get(CONFIG_KEY_MODE) != MODE_STREAM
+                or source_ids != current_ids
+            ):
+                return
+            text = _("Quality not available yet")
+            try:
+                if error or not isinstance(value, str) or len(value) > 16384:
+                    raise ValueError("Unavailable")
+                items = json.loads(value).get("items", [])
+                dimensions = set()
+                cache_states = set()
+                for item in items[:32]:
+                    width, height = item.get("width"), item.get("height")
+                    if item.get("source_id") in source_ids and all(
+                        isinstance(n, int) and not isinstance(n, bool) and 0 < n < 32768
+                        for n in (width, height)
+                    ):
+                        dimensions.add((width, height))
+                        cache_states.add(item.get("cache"))
+                if dimensions:
+                    text = " · ".join(f"{h}p ({w} × {h})" for w, h in sorted(dimensions))
+                    if cache_states == {"cached"}:
+                        text += " — " + _("From local cache")
+                    elif "saving" in cache_states:
+                        text += " — " + _("Streaming with cache")
+            except (ValueError, TypeError, AttributeError):
+                pass
+            for row in rows:
+                row.set_subtitle(text)
+
+        self._quality_request = call(DBUS_NAME_PLAYER, "stream_status", [], received, prop=True)
 
     def _on_stream_scroll(self, *_args):
         self._schedule_visible_thumbs()
@@ -2975,6 +3141,12 @@ class ControlPanel(Adw.Application):
 
         if not valid_http_url(url):
             return "URL not supported."
+        from apricus.stream_cache import video_id
+
+        if video_id(url) is not None:
+            # The server prepares and validates the playable input while the
+            # old wallpaper remains visible. Avoid duplicate GUI extraction.
+            return None
         if not public_http_url(url):
             return "Local network addresses are not supported."
         cached = getattr(self, "_stream_meta_cache", None)
@@ -2987,8 +3159,7 @@ class ControlPanel(Adw.Application):
             self._stream_meta_cache = (url, time.time(), disk_meta)
             return None
         try:
-            with yt_dlp.YoutubeDL(base_options()) as ydl:
-                meta = ydl.extract_info(url, download=False) or {}
+            meta = extract_stream_info(url)
             if meta.get("formats"):
                 self._stream_meta_cache = (url, time.time(), meta)
                 save_cached_meta(url, meta)
@@ -4508,6 +4679,7 @@ class ControlPanel(Adw.Application):
                 paused = bool(server.is_paused_by_user)
             except Exception:  # noqa: BLE001
                 paused = True
+        self._refresh_stream_quality_status()
         paths = get_video_paths(resolve_video_dir(self.config))
         self._refresh_source_row(len(paths))
         self._reload_library_store(paths)
@@ -4564,7 +4736,13 @@ class ControlPanel(Adw.Application):
             current = self._playlist_current_path(queue, self.config.get("playlist_position"))
         else:
             current = (self.config.get(CONFIG_KEY_DATA_SOURCE) or {}).get("Default", "")
-        return (mode, bool(paused), state, current)
+        try:
+            preparing = (
+                bool(getattr(server, "stream_preparing", False)) if server is not None else False
+            )
+        except Exception:
+            preparing = False
+        return (mode, bool(paused), state, current, self._playback_error(server), preparing)
 
     def _on_window_active_changed(self, window, _pspec=None):
         """Immediate refresh on return to foreground.
@@ -4616,6 +4794,7 @@ class ControlPanel(Adw.Application):
             if fresh_config is not None:
                 self.config = fresh_config
             server = self._server()
+            self._refresh_stream_quality_status()
             sig = self._transport_signature(server)
             if sig != getattr(self, "_last_poll_sig", None):
                 self._refresh_all()

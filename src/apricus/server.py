@@ -4,6 +4,7 @@ import multiprocessing as mp
 import os
 import random
 import signal
+import threading
 import time
 from multiprocessing import Process
 
@@ -124,6 +125,7 @@ def _systray_target(mode, localedir):
 
 loop = GLib.MainLoop()
 logger = logging.getLogger(LOGGER_NAME)
+_cache_init_lock = threading.Lock()
 
 
 class ApricusServer:
@@ -150,6 +152,7 @@ class ApricusServer:
         <method name='panel_next'><arg type='b' direction='out'/></method>
         <method name='panel_volume'><arg type='i' direction='in'/></method>
         <method name='panel_mute'><arg type='b' direction='in'/></method>
+        <method name='stream_cache'><arg type='s' direction='in'/><arg type='s' direction='out'/></method>
         <method name='GetPanelStatus'><arg type='s' direction='out'/></method>
         <signal name='PanelStatusChanged'><arg type='t' name='revision'/></signal>
         <method name='pause_playback'/>
@@ -163,6 +166,7 @@ class ApricusServer:
         <method name='quit'/>
         <method name='web_interact'><arg type='b' direction='out' name='accepted'/></method>
         <method name='web_interaction_cancel'><arg type='s' name='token' direction='in'/><arg type='b' name='accepted' direction='out'/></method>
+        <property name='stream_preparing' type='b' access='read'/>
         <property name='web_interaction_status' type='s' access='read'/>
         <property name="mode" type="s" access="read"/>
         <property name="volume" type="i" access="readwrite"/>
@@ -375,6 +379,53 @@ class ApricusServer:
         proc.join(timeout=0.75)
         finish_process(proc, group)
         self.player_process = None
+
+    def stream_cache(self, payload, dbus_context=None):
+        _authorize("stream_cache", dbus_context)
+        if not isinstance(payload, str) or len(payload) > 32768:
+            raise ValueError("Invalid cache request")
+        request = json.loads(payload)
+        if not isinstance(request, dict):
+            raise ValueError("Invalid cache request")
+        operation = request.get("op")
+        if operation not in {"lookup", "prepare", "active", "session"}:
+            raise ValueError("Invalid cache operation")
+        if operation == "session":
+            from apricus.stream_cache import source_key
+
+            key = source_key(request.get("source", ""))
+            return json.dumps(getattr(self, "_prepared_streams", {}).get(key, {}))
+        cache = getattr(self, "_stream_cache", None)
+        if cache is None and operation == "active":
+            return "{}"
+        if cache is None:
+            with _cache_init_lock:
+                cache = getattr(self, "_stream_cache", None)
+                if cache is None:
+                    from apricus.stream_cache import CacheManager
+
+                    self._stream_cache = cache = CacheManager()
+        if operation == "lookup":
+            quality, target = request.get("quality", "auto"), request.get("target", 1080)
+            if (
+                quality not in {"auto", "720", "1080", "best"}
+                or not isinstance(target, int)
+                or isinstance(target, bool)
+                or not 0 < target < 32768
+            ):
+                raise ValueError("Invalid quality")
+            return json.dumps(cache.store.lookup(request.get("source", ""), quality, target) or {})
+        if operation == "active":
+            sources = request.get("sources", [])
+            if (
+                not isinstance(sources, list)
+                or len(sources) > 32
+                or not all(isinstance(s, str) for s in sources)
+            ):
+                raise ValueError("Invalid active sources")
+            cache.activate(sources)
+            return "{}"
+        return json.dumps(cache.prepare(request))
 
     def GetPanelStatus(self):
         """JSON-safe status for both D-Bus and Snap IPC clients."""
@@ -824,11 +875,23 @@ class ApricusServer:
         self._auto_fed[reason] = bool(active)
         self.reason_active_changed(reason, bool(active))
 
-    def _setup_player(self, mode, data_source=None, monitor=None, force_respawn=False):
+    def _setup_player(
+        self, mode, data_source=None, monitor=None, force_respawn=False, _expected_epoch=None
+    ):
         """Setup and run player"""
+        if _expected_epoch is not None:
+            if _expected_epoch != getattr(self, "_stream_startup_epoch", None):
+                return
+        else:
+            self._stream_startup_epoch = getattr(self, "_stream_startup_epoch", 0) + 1
+        epoch = self._stream_startup_epoch
+        self._stream_preparing = False
+        self._stream_startup_error = None
         if self._defer_web_exit(
             "source-changed",
-            lambda: self._setup_player(mode, data_source, monitor, force_respawn),
+            lambda: self._setup_player(
+                mode, data_source, monitor, force_respawn, _expected_epoch=epoch
+            ),
             "source",
         ):
             return
@@ -907,6 +970,9 @@ class ApricusServer:
                 self.player_process.join(timeout=2)
             self.player_process = None
 
+        cache = getattr(self, "_stream_cache", None)
+        if cache is not None and mode != MODE_STREAM:
+            cache.activate([])
         ready = _PipeReady()
         initially_paused = self.policy.compute().desired == PAUSED
         if mode in [MODE_VIDEO, MODE_STREAM, MODE_PLAYLIST]:
@@ -1085,9 +1151,77 @@ class ApricusServer:
             return
         self._setup_player(MODE_VIDEO, video_path, monitor)
 
+    @property
+    def stream_preparing(self):
+        return bool(getattr(self, "_stream_preparing", False))
+
     def stream(self, stream_url=None, monitor="", dbus_context=None):
         _authorize("stream", dbus_context)
-        self._setup_player(MODE_STREAM, stream_url, monitor)
+        from apricus.stream_cache import video_id
+
+        config = ConfigUtil().load()
+        source = stream_url or (config.get(CONFIG_KEY_DATA_SOURCE) or {}).get("Default", "")
+        if video_id(source) is None:
+            self._setup_player(MODE_STREAM, stream_url, monitor)
+            return
+        self._stream_startup_epoch = getattr(self, "_stream_startup_epoch", 0) + 1
+        epoch = self._stream_startup_epoch
+        self._stream_preparing = True
+        self._stream_startup_error = None
+        quality = config.get("stream_quality", "auto")
+        try:
+            monitors = Monitors().get_monitors()
+            target = max(
+                (
+                    m.height
+                    for key, m in monitors.items()
+                    if not monitor or monitor == "all" or key == monitor
+                ),
+                default=1080,
+            )
+        except Exception:
+            target = 1080
+
+        def prepare():
+            from apricus.stream_session import resolve_stream
+
+            result = None
+            try:
+                result = resolve_stream(
+                    source,
+                    target,
+                    quality,
+                    rpc=lambda request: json.loads(self.stream_cache(json.dumps(request))),
+                    use_session=False,
+                )
+            except Exception as error:
+                logger.warning(
+                    "[Stream] Startup preparation failed (%s); previous wallpaper retained",
+                    type(error).__name__,
+                )
+            GLib.idle_add(self._finish_stream_startup, epoch, source, monitor, result)
+
+        threading.Thread(target=prepare, daemon=True, name="stream-preflight").start()
+
+    def _finish_stream_startup(self, epoch, source, monitor, result):
+        if epoch != getattr(self, "_stream_startup_epoch", None):
+            return False
+        self._stream_preparing = False
+        if result is None:
+            self._stream_startup_error = "Could not prepare the video. Please try again."
+            cache = getattr(self, "_stream_cache", None)
+            if cache is not None:
+                cache.activate((self.config.get(CONFIG_KEY_DATA_SOURCE) or {}).values())
+            return False
+        from apricus.stream_cache import source_key
+
+        sessions = getattr(self, "_prepared_streams", {})
+        sessions[source_key(source)] = {"result": list(result)}
+        while len(sessions) > 4:
+            sessions.pop(next(iter(sessions)))
+        self._prepared_streams = sessions
+        self._setup_player(MODE_STREAM, source, monitor)
+        return False
 
     def webpage(self, webpage_url=None, monitor="", dbus_context=None):
         _authorize("webpage", dbus_context)
@@ -1224,6 +1358,9 @@ class ApricusServer:
             gnome_bridge.stop()
         except Exception:  # noqa: BLE001 - shutdown continues regardless
             pass
+        cache = getattr(self, "_stream_cache", None)
+        if cache is not None:
+            cache.close()
         status = getattr(self, "_panel_status", None)
         if status is not None:
             status.close()
@@ -1354,6 +1491,8 @@ class ApricusServer:
 
     @property
     def playback_error(self):
+        if getattr(self, "_stream_startup_error", None):
+            return self._stream_startup_error
         player = get_instance(DBUS_NAME_PLAYER)
         if player is not None and player.mode in [MODE_VIDEO, MODE_STREAM, MODE_PLAYLIST]:
             try:

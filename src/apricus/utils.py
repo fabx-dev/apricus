@@ -49,6 +49,7 @@ from apricus.commons import (
     CONFIG_KEY_SHUFFLE,
     CONFIG_KEY_STREAM_FAVORITES,
     CONFIG_KEY_STREAM_HISTORY,
+    CONFIG_KEY_STREAM_QUALITY,
     CONFIG_KEY_VIDEO_DIR,
     CONFIG_KEY_VOLUME,
     CONFIG_KEY_WEB_FAVORITES,
@@ -61,6 +62,7 @@ from apricus.commons import (
     MODE_PLAYLIST,
     MODE_VIDEO,
     RENDERER_AUTO,
+    STREAM_QUALITIES,
     TRANSLATION_DOMAIN,
     VALID_RENDERERS,
     ensure_template_monitors,
@@ -920,6 +922,8 @@ class ConfigUtil:
                     # sanitize to a known id, defaulting to automatic.
                     if config.get(CONFIG_KEY_RENDERER) not in VALID_RENDERERS:
                         config[CONFIG_KEY_RENDERER] = RENDERER_AUTO
+                    if config.get(CONFIG_KEY_STREAM_QUALITY) not in STREAM_QUALITIES:
+                        config[CONFIG_KEY_STREAM_QUALITY] = "auto"
                     # Per-monitor playlist positions: same no-bump backfill,
                     # sanitized to non-negative ints.
                     pos = config.get(CONFIG_KEY_PLAYLIST_POS)

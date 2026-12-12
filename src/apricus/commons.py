@@ -123,6 +123,8 @@ CONFIG_KEY_VIDEO_DIR = "video_dir"
 CONFIG_KEY_PLAYLIST = "playlist"
 CONFIG_KEY_SHUFFLE = "playlist_shuffle"
 CONFIG_KEY_PLAYLIST_POS = "playlist_position"
+CONFIG_KEY_STREAM_QUALITY = "stream_quality"
+STREAM_QUALITIES = ("auto", "720", "1080", "best")
 CONFIG_KEY_STREAM_HISTORY = "stream_history"
 CONFIG_KEY_STREAM_FAVORITES = "stream_favorites"
 CONFIG_KEY_WEB_HISTORY = "web_history"
@@ -176,6 +178,7 @@ CONFIG_TEMPLATE = {
     CONFIG_KEY_PLAYLIST_POS: {},
     # Stream pick-list (no version bump: backfilled like video_dir).
     # History entries: {url, title, site, kind, last_used}.
+    CONFIG_KEY_STREAM_QUALITY: "auto",
     CONFIG_KEY_STREAM_HISTORY: [],
     # Favorite stream URLs (subset worth pinning, newest first).
     CONFIG_KEY_STREAM_FAVORITES: [],

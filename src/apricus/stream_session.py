@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Prepare one stable stream before making it visible; never upscale/reselect mid-play."""
+
+import json
+import time
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+from urllib.request import ProxyHandler, Request, build_opener
+
+from apricus.commons import DBUS_NAME_SERVER
+from apricus.stream_cache import video_id
+from apricus.yt_utils import get_best_audio, get_formats, select_stream_video
+
+
+def cache_request(request):
+    from apricus.server import get_instance
+
+    server = None
+    for _attempt in range(20):
+        server = get_instance(DBUS_NAME_SERVER)
+        if server is not None:
+            break
+        time.sleep(0.05)
+    if server is None:
+        raise RuntimeError("Apricus cache service unavailable")
+    reply = server.stream_cache(json.dumps(request))
+    if not isinstance(reply, str) or len(reply) > 16384:
+        raise ValueError("Invalid cache response")
+    value = json.loads(reply)
+    if not isinstance(value, dict):
+        raise ValueError("Invalid cache response")
+    return value
+
+
+def cached_stream(source, target, quality, *, rpc=None):
+    if video_id(source) is None:
+        return None
+    rpc = rpc or cache_request
+    value = rpc({"op": "lookup", "source": source, "target": target, "quality": quality})
+    return value if value.get("uri") else None
+
+
+def wait_local(uri, timeout):
+    parts = urlsplit(uri)
+    if parts.scheme == "file":
+        if parts.netloc or not Path(unquote(parts.path)).is_file():
+            raise ValueError("Invalid cached media")
+        return
+    if parts.scheme != "http" or parts.hostname != "127.0.0.1" or parts.username or parts.password:
+        raise ValueError("Invalid local stream")
+    # Never pass a loopback media request to an inherited HTTP proxy.
+    opener = build_opener(ProxyHandler({}))
+    with opener.open(Request(uri, method="HEAD"), timeout=timeout) as response:
+        if response.status != 200:
+            raise RuntimeError("Media buffer unavailable")
+
+
+def resolve_stream(source, target, quality="auto", *, rpc=None, use_session=True):
+    """Cache-first startup; one upstream transfer feeds both player and disk."""
+    rpc = rpc or cache_request
+    deadline = time.monotonic() + 12
+    youtube = video_id(source) is not None
+    if youtube:
+        if use_session:
+            prepared = rpc({"op": "session", "source": source}).get("result")
+            if isinstance(prepared, list) and len(prepared) == 5:
+                if prepared[4] not in {"live", "streaming"}:
+                    wait_local(prepared[0], 5)
+                return tuple(prepared)
+        cached = cached_stream(source, target, quality, rpc=rpc)
+        if cached:
+            wait_local(cached["uri"], 1)
+            return cached["uri"], cached["width"], cached["height"], cached["uri"], "cached"
+    wanted = None if quality == "best" else int(quality) if quality in ("720", "1080") else target
+    formats = get_formats(source, target_height=wanted)
+    last_error = None
+    remaining_formats = list(formats)
+    for _attempt in range(2):
+        video, width, height = select_stream_video(remaining_formats, target, quality)
+        selected = next((f for f in remaining_formats if f.get("url") == video), {})
+        if selected.get("acodec") not in (None, "none"):
+            audio = video
+        else:
+            try:
+                audio = get_best_audio(remaining_formats)
+            except ValueError:
+                audio = video
+        live = selected.get("_apricus_live", False)
+        if not youtube or live:
+            return video, width, height, audio, "live" if live else "streaming"
+        if not width or not height:
+            raise ValueError("Video resolution is not available")
+        audio_format = next((f for f in remaining_formats if f.get("url") == audio), {})
+        try:
+            prepared = rpc(
+                {
+                    "op": "prepare",
+                    "source": source,
+                    "video": video,
+                    "audio": audio,
+                    "width": width,
+                    "height": height,
+                    "quality": quality,
+                    "retry": _attempt > 0,
+                    "video_headers": selected.get("http_headers", {}),
+                    "audio_headers": audio_format.get("http_headers", {}),
+                }
+            )
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not prepared.get("uri"):
+                raise RuntimeError("Video preparation timed out")
+            wait_local(prepared["uri"], min(5, remaining))
+            uri = prepared["uri"]
+            return uri, width, height, uri, "cached" if prepared.get("cached") else "saving"
+        except Exception as error:
+            last_error = error
+            remaining_formats = [f for f in remaining_formats if f.get("url") != video]
+            if time.monotonic() >= deadline or not remaining_formats:
+                break
+    raise RuntimeError("No verified video input was available before startup") from last_error
+
+
+def activate_sources(sources):
+    try:
+        cache_request({"op": "active", "sources": list(sources)})
+    except Exception:
+        pass
