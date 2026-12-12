@@ -39,6 +39,7 @@ import {Workspace} from 'resource:///org/gnome/shell/ui/workspace.js';
 import {WorkspaceThumbnail} from 'resource:///org/gnome/shell/ui/workspaceThumbnail.js';
 import {StatusBridge} from './statusBridge.js';
 import {WindowPush} from './windowPush.js';
+import {ApricusPanelIndicator} from './panelIndicator.js';
 import {DesktopStateTracker, StatePublisher} from './state.js';
 import {InteractionClient} from './interactionClient.js';
 import {InteractionWindow} from './interactionWindow.js';
@@ -49,7 +50,7 @@ const WALLPAPER_ROLE = 'apricus-wallpaper';
 
 // Bumped on every code change; logged from enable() so the journal shows
 // which revision the running shell actually loaded.
-const CODE_REVISION = 8;
+const CODE_REVISION = 11;
 
 const WINDOW_MATCH_RETRIES = 10;
 const WINDOW_MATCH_INTERVAL_MS = 100;
@@ -57,6 +58,11 @@ const WINDOW_MATCH_INTERVAL_MS = 100;
 export default class ApricusIntegrationExtension extends Extension {
     enable() {
         this._destroyed = false;
+        try {
+            this._panelIndicator = new ApricusPanelIndicator(this);
+        } catch (error) {
+            console.warn(`[ApricusPanel] unavailable: ${error.message}`);
+        }
         // MetaWindow -> { actor, unmanagedId, raisedId, focusId, visibleId, destroyId }
         this._adopted = new Map();
         // MetaWindow -> { attempts, sourceId }
@@ -200,6 +206,8 @@ export default class ApricusIntegrationExtension extends Extension {
         this._interactionClient?.stop();
         this._interactionClient = null;
         this._interactionWindow = null;
+        this._panelIndicator?.destroy();
+        this._panelIndicator = null;
         this._stateTracker?.stop();
         this._stateTracker = null;
         this._statePublisher?.stop();

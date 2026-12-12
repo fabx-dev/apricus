@@ -10,6 +10,7 @@ from multiprocessing import Process
 import setproctitle
 from gi.repository import GLib
 from pydbus import SessionBus
+from pydbus.generic import signal as dbus_signal
 
 from apricus import perf
 from apricus.commons import (
@@ -146,6 +147,11 @@ class ApricusServer:
             <arg type='as' name='video_paths' direction='in'/>
             <arg type='s' name='monitor' direction='in'/>
         </method>
+        <method name='panel_next'><arg type='b' direction='out'/></method>
+        <method name='panel_volume'><arg type='i' direction='in'/></method>
+        <method name='panel_mute'><arg type='b' direction='in'/></method>
+        <method name='GetPanelStatus'><arg type='s' direction='out'/></method>
+        <signal name='PanelStatusChanged'><arg type='t' name='revision'/></signal>
         <method name='pause_playback'/>
         <method name='start_playback'/>
         <method name='stop_playback'/>
@@ -369,6 +375,42 @@ class ApricusServer:
         proc.join(timeout=0.75)
         finish_process(proc, group)
         self.player_process = None
+
+    def GetPanelStatus(self):
+        """JSON-safe status for both D-Bus and Snap IPC clients."""
+        status = getattr(self, "_panel_status", None)
+        if status is None:
+            from apricus.panel_status import PanelStatus
+
+            status = self._panel_status = PanelStatus(self, None, lambda _revision: None)
+        return status.read()
+
+    def panel_volume(self, volume, dbus_context=None):
+        _authorize("panel_volume", dbus_context)
+        self.volume = max(0, min(100, int(volume)))
+
+    def panel_mute(self, muted, dbus_context=None):
+        _authorize("panel_mute", dbus_context)
+        self.is_mute = bool(muted)
+
+    def panel_next(self, dbus_context=None):
+        _authorize("panel_next", dbus_context)
+        if (
+            self.config.get(CONFIG_KEY_MODE) != MODE_PLAYLIST
+            or self.policy.compute().desired != PLAY
+        ):
+            return False
+        from apricus.async_rpc import call
+
+        call(
+            DBUS_NAME_PLAYER,
+            "next_item",
+            [],
+            lambda _value, error: (
+                logger.warning("[Panel] Could not advance playlist") if error else None
+            ),
+        )
+        return True
 
     def reason_active_changed(self, reason, active):
         """Feed an automatic reason (internal; M3 will also call this for
@@ -1182,6 +1224,9 @@ class ApricusServer:
             gnome_bridge.stop()
         except Exception:  # noqa: BLE001 - shutdown continues regardless
             pass
+        status = getattr(self, "_panel_status", None)
+        if status is not None:
+            status.close()
         try:
             self._quit_player()
         except GLib.Error:
@@ -1340,6 +1385,7 @@ class _DBusServer:
     """Transport view: keep the server's logical/JSON snapshot unchanged."""
 
     dbus = ApricusServer.__doc__
+    PanelStatusChanged = dbus_signal()
 
     def __init__(self, server):
         object.__setattr__(self, "_server", server)
@@ -1393,7 +1439,13 @@ def main(version, pkgdatadir, localedir, args):
                 global _bus_singleton
                 if _bus_singleton is None:
                     _bus_singleton = SessionBus()
-                _bus_singleton.publish(DBUS_NAME_SERVER, _DBusServer(server))
+                view = _DBusServer(server)
+                _bus_singleton.publish(DBUS_NAME_SERVER, view)
+                from apricus.panel_status import PanelStatus
+
+                server._panel_status = PanelStatus(
+                    server, _bus_singleton.con, view.PanelStatusChanged
+                )
             if want_gui:
                 server.show_gui()
             loop.run()

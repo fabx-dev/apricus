@@ -66,6 +66,11 @@ const Workspace = {prototype: {}};
 const WorkspaceThumbnail = {prototype: {}};
 const SHELL_VERSION = '50.1';
 
+class ApricusPanelIndicator {
+    constructor() { this.destroyed = false; }
+    destroy() { this.destroyed = true; }
+}
+
 class StatusBridge {
     constructor(_snapshot) {
         this.stops = 0;
@@ -310,6 +315,7 @@ function loadExtensionClass() {
         "import * as Main from 'resource:///org/gnome/shell/ui/main.js';",
         "import {Workspace} from 'resource:///org/gnome/shell/ui/workspace.js';",
         "import {WorkspaceThumbnail} from 'resource:///org/gnome/shell/ui/workspaceThumbnail.js';",
+        "import {ApricusPanelIndicator} from './panelIndicator.js';",
         "import {StatusBridge} from './statusBridge.js';",
         "import {WindowPush} from './windowPush.js';",
         "import {DesktopStateTracker, StatePublisher} from './state.js';",

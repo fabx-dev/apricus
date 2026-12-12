@@ -29,6 +29,7 @@ import shlex
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 from apricus.commons import LOGGER_NAME
 from apricus.utils import is_gnome, is_wayland
@@ -118,6 +119,16 @@ def bundled_installer_path(search_roots=None):
     return None
 
 
+def bundled_extension_version(source):
+    """Read the integer release version from the bundled extension."""
+    try:
+        with open(Path(source) / "metadata.json", encoding="utf-8") as metadata:
+            version = json.load(metadata).get("version")
+        return version if type(version) is int else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
 def host_export_dir():
     """User-visible directory for the host install files.
 
@@ -159,14 +170,12 @@ def _write_extension_zip(source_dir, zip_path):
     """Create the distributable extension ZIP (stdlib only, no binaries)."""
     import zipfile
 
+    source = Path(source_dir)
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-        for name in ("metadata.json", "extension.js", "statusBridge.js", "state.js"):
-            if name in ("statusBridge.js", "state.js") and not os.path.isfile(
-                os.path.join(source_dir, name)
-            ):
-                continue  # Old extension bundles remain exportable.
-            with open(os.path.join(source_dir, name), "rb") as f:
-                zf.writestr(f"{EXTENSION_UUID}/{name}", f.read())
+        for path in sorted(source.rglob("*")):
+            if path.is_file() and path.suffix != ".sh":
+                name = path.relative_to(source).as_posix()
+                zf.write(path, f"{EXTENSION_UUID}/{name}")
 
 
 def prepare_host_install(dest_dir=None, search_roots=None):

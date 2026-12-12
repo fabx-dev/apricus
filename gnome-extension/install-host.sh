@@ -97,19 +97,11 @@ install_file() {
     cp "$1" "$tmp"
     mv -f "$tmp" "$2"
 }
-install_file "$SRC_DIR/metadata.json" "$DEST_DIR/metadata.json"
-if [ -f "$SRC_DIR/statusBridge.js" ]; then
-    install_file "$SRC_DIR/statusBridge.js" "$DEST_DIR/statusBridge.js"
-fi
-if [ -f "$SRC_DIR/state.js" ]; then
-    install_file "$SRC_DIR/state.js" "$DEST_DIR/state.js"
-fi
-if [ -f "$SRC_DIR/windowPush.js" ]; then
-    install_file "$SRC_DIR/windowPush.js" "$DEST_DIR/windowPush.js"
-fi
-for module in interactionClient.js interactionWindow.js; do
-    install_file "$SRC_DIR/$module" "$DEST_DIR/$module"
-done
+while IFS= read -r -d '' file; do
+    relative="${file#"$SRC_DIR/"}"
+    mkdir -p "$DEST_DIR/$(dirname "$relative")"
+    install_file "$file" "$DEST_DIR/$relative"
+done < <(find "$SRC_DIR" -type f ! -name '*.sh' ! -path "$SRC_DIR/extension.js" -print0)
 install_file "$SRC_DIR/extension.js" "$DEST_DIR/extension.js"
 echo "Installed $UUID to $DEST_DIR"
 
@@ -148,11 +140,13 @@ if [ -n "$ZIP" ]; then
     _loaded=0
     _verified=false
     _state=""
+    _extension_version=""
     if _info="$(gdbus call --session --dest org.gnome.Shell.Extensions \
         --object-path /org/gnome/Shell/Extensions \
         --method org.gnome.Shell.Extensions.GetExtensionInfo "$UUID" 2>/dev/null)"; then
         _verified=true
         _state="$(printf '%s' "$_info" | sed -n "s/.*'state': <\([0-9][0-9]*\)\(\.0\)\{0,1\}>.*/\1/p")"
+        _extension_version="$(printf '%s' "$_info" | sed -n "s/.*'version': <\([0-9][0-9]*\)\(\.0\)\{0,1\}>.*/\1/p")"
         if [ "$_state" = 1 ]; then _loaded=1; _enabled=1; _installed=true; fi
         if [ -n "$_state" ]; then _installed=true; fi
         if command -v gnome-extensions >/dev/null 2>&1; then
@@ -171,6 +165,9 @@ if [ -n "$ZIP" ]; then
         printf '  "loaded": %s,\n' "$(_bool "$_loaded")"
         printf '  "verified": %s,\n' "$_verified"
         printf '  "state": "%s",\n' "$_state"
+        if [ -n "$_extension_version" ]; then
+            printf '  "extension_version": %s,\n' "$_extension_version"
+        fi
         if [ -n "$_shell_ver" ]; then
             printf '  "shell": "%s",\n' "$_shell_ver"
         else

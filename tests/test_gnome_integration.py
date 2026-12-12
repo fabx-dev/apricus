@@ -580,7 +580,8 @@ def test_sandbox_status_uses_host_receipt(tmp_path, monkeypatch):
     assert detail["receipt"]["enabled"] is False
 
 
-def test_host_zip_and_installer_roundtrip(tmp_path):
+@pytest.mark.parametrize("guided_export", [False, True])
+def test_host_zip_and_installer_roundtrip(tmp_path, guided_export):
     """The distributable ZIP installs byte-identical files (Snap/Flatpak path)."""
     import json
     import shutil
@@ -588,41 +589,41 @@ def test_host_zip_and_installer_roundtrip(tmp_path):
     import zipfile
 
     repo = pathlib.Path(__file__).resolve().parent.parent
-    if shutil.which("zip") is None or shutil.which("unzip") is None:
+    if shutil.which("unzip") is None or (not guided_export and shutil.which("zip") is None):
         pytest.skip("zip/unzip not available")
-    out_zip = tmp_path / "ext.zip"
-    proc = subprocess.run(
-        [str(repo / "gnome-extension" / "build-zip.sh"), str(out_zip)],
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    assert proc.returncode == 0, proc.stderr
+    helpers = repo / "gnome-extension"
+    if guided_export:
+        gnome_shell.prepare_host_install(tmp_path, search_roots=[helpers])
+        out_zip = tmp_path / f"{EXTENSION_UUID}.zip"
+        installer = tmp_path / "install-host.sh"
+    else:
+        out_zip = tmp_path / "ext.zip"
+        proc = subprocess.run(
+            [str(helpers / "build-zip.sh"), str(out_zip)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert proc.returncode == 0, proc.stderr
+        installer = helpers / "install-host.sh"
     with zipfile.ZipFile(out_zip) as zf:
         names = sorted(zf.namelist())
-    assert names == [
-        "apricus-integration@fabx-dev/",
-        "apricus-integration@fabx-dev/extension.js",
-        "apricus-integration@fabx-dev/interactionClient.js",
-        "apricus-integration@fabx-dev/interactionWindow.js",
-        "apricus-integration@fabx-dev/metadata.json",
-        "apricus-integration@fabx-dev/state.js",
-        "apricus-integration@fabx-dev/statusBridge.js",
-        "apricus-integration@fabx-dev/windowPush.js",
-    ], names
+    extension_source = repo / "gnome-extension" / EXTENSION_UUID
+    expected_files = {
+        f"{EXTENSION_UUID}/{path.relative_to(extension_source).as_posix()}"
+        for path in extension_source.rglob("*")
+        if path.is_file()
+    }
+    assert {name for name in names if not name.endswith("/")} == expected_files
     with zipfile.ZipFile(out_zip) as zf:
         meta = json.loads(zf.read("apricus-integration@fabx-dev/metadata.json"))
     assert meta["uuid"] == EXTENSION_UUID
     assert set(meta["shell-version"]) == {"49", "50", "51"}
     with zipfile.ZipFile(out_zip) as zf:
         for name in (
-            "metadata.json",
-            "extension.js",
-            "interactionClient.js",
-            "interactionWindow.js",
-            "statusBridge.js",
-            "state.js",
-            "windowPush.js",
+            path.relative_to(extension_source).as_posix()
+            for path in extension_source.rglob("*")
+            if path.is_file()
         ):
             zipped = zf.read(f"apricus-integration@fabx-dev/{name}")
             source = (repo / "gnome-extension" / EXTENSION_UUID / name).read_bytes()
@@ -630,7 +631,6 @@ def test_host_zip_and_installer_roundtrip(tmp_path):
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     env = dict(os.environ, HOME=str(fake_home))
-    installer = str(repo / "gnome-extension" / "install-host.sh")
     proc = subprocess.run(
         ["bash", installer, "--zip", str(out_zip)],
         capture_output=True,
@@ -641,13 +641,9 @@ def test_host_zip_and_installer_roundtrip(tmp_path):
     assert proc.returncode == 0, proc.stderr
     installed = fake_home / ".local/share/gnome-shell/extensions" / EXTENSION_UUID
     for name in (
-        "metadata.json",
-        "extension.js",
-        "statusBridge.js",
-        "state.js",
-        "windowPush.js",
-        "interactionClient.js",
-        "interactionWindow.js",
+        path.relative_to(extension_source).as_posix()
+        for path in extension_source.rglob("*")
+        if path.is_file()
     ):
         src = (repo / "gnome-extension" / EXTENSION_UUID / name).read_bytes()
         assert (installed / name).read_bytes() == src
@@ -669,25 +665,18 @@ def test_host_zip_and_installer_roundtrip(tmp_path):
     )
     assert proc.returncode == 0, proc.stderr
     for name in (
-        "metadata.json",
-        "extension.js",
-        "statusBridge.js",
-        "state.js",
-        "windowPush.js",
-        "interactionClient.js",
-        "interactionWindow.js",
+        path.relative_to(extension_source).as_posix()
+        for path in extension_source.rglob("*")
+        if path.is_file()
     ):
         src = (repo / "gnome-extension" / EXTENSION_UUID / name).read_bytes()
         assert (installed / name).read_bytes() == src
-    assert sorted(p.name for p in installed.iterdir()) == [
-        "extension.js",
-        "interactionClient.js",
-        "interactionWindow.js",
-        "metadata.json",
-        "state.js",
-        "statusBridge.js",
-        "windowPush.js",
-    ]
+    installed_files = {
+        f"{EXTENSION_UUID}/{path.relative_to(installed).as_posix()}"
+        for path in installed.rglob("*")
+        if path.is_file()
+    }
+    assert installed_files == expected_files
     proc = subprocess.run(
         ["bash", installer, "--bogus"], capture_output=True, text=True, timeout=60, env=env
     )
