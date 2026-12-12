@@ -2,6 +2,7 @@
 """Prepare one stable stream before making it visible; never upscale/reselect mid-play."""
 
 import json
+import threading
 import time
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -121,7 +122,20 @@ def resolve_stream(source, target, quality="auto", *, rpc=None, use_session=True
 
 
 def activate_sources(sources):
-    try:
-        cache_request({"op": "active", "sources": list(sources)})
-    except Exception:
-        pass
+    """Tell the server which sources are in use, without ever blocking the caller.
+
+    The player calls this from its main loop while the server may be calling
+    the player synchronously (for example reading playback_state). A blocking
+    D-Bus round trip here would make both sides wait on each other until the
+    bus timeout, freezing the server. The notification is informational only,
+    so it is sent from a short-lived daemon thread.
+    """
+    request = {"op": "active", "sources": list(sources)}
+
+    def send():
+        try:
+            cache_request(request)
+        except Exception:
+            pass
+
+    threading.Thread(target=send, daemon=True, name="stream-activate").start()
