@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.3.0 — 2026-12-13
+
+A new GNOME panel. The extension is now version 11: update it with the two steps in Settings → GNOME extension (Snap/Flatpak), then log out and back in. Playback is unchanged.
+
+- GNOME panel: a now-playing card with the thumbnail of the current video or stream, its title and a chip with the source (Video, Streaming, Web page, or "Playlist · 2 of 5"). Round Stop, Pause/Resume and Next buttons, and the list of the next videos for playlists. The panel icon changes colour with the state (paused, error).
+- GNOME panel gestures: middle click on the icon pauses or resumes, and the mouse wheel over the icon changes the volume (only when the media has audio).
+- GNOME panel, new commands: **Recent** switches back to one of the last streams, web pages or videos; **Pause for…** pauses for 30 minutes, 1 or 2 hours, or until tomorrow at 07:00 and resumes by itself (any manual Pause, Resume or Stop cancels it); **Previous** and **Shuffle** for playlists; **Reload page** for web pages. The panel only names a recent entry by an id the server listed, never a path or an address.
+- The panel keeps a fixed width: it no longer grows and shrinks when the status text changes, and the round buttons are the same size.
+- Settings: the page now has the same width as the other tabs.
+- Playlist: the status text is no longer replaced by an English message after a refresh.
+- Library: the menu of Add to playlist is left-aligned.
+- Translations: the new panel texts in it, de, fr, es and ja (de, fr, es and ja not reviewed by native speakers).
+
 ## 2.2.0 — 2026-12-13
 
 A review of every tab for clarity. Playback is unchanged. The GNOME extension is now version 9: update it with the two steps in Settings → GNOME extension (Snap/Flatpak).
