@@ -47,6 +47,7 @@
           <li>Every tab was reviewed: same header, clearer layout and empty states</li>
           <li>Playlist rows show length and the video playing now; applying stays explicit with an unapplied-changes indicator</li>
           <li>Now Playing lists the videos that really come next</li>
+          <li>The GNOME panel volume slider no longer stutters (extension version 9)</li>
           <li>Settings keeps the GNOME extension update command visible after an Apricus update</li>
           <li>Translations in sync, including previously untranslated texts</li>
         </ul>
