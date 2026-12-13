@@ -19,7 +19,7 @@ const PAUSE_CHOICES = [30, 60, 120, -1];
 // Dependency injection keeps owner/race/disposal tests independent of Shell.
 // Optional presentation fields: absent on an older server, strictly typed and
 // bounded when present. Thumbnail paths are only ever read as local images.
-const THUMB = /^\/[^\0\n]*\/thumbnails\/[^\0\n]*\.png$/;
+const THUMB = /^\/[^\0\n]*\/(thumbnails|stream-thumbs|panel-thumbs)\/[^\0\n]*\.png$/;
 function validThumb(value) {
     return value === undefined || value === '' ||
         (typeof value === 'string' && value.length <= 1024 && THUMB.test(value) &&

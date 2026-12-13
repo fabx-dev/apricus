@@ -118,10 +118,12 @@ assert(paints === before && transport.unsubscribed === 3, 'Destroy ignores late 
     assert(load({}).status !== null, 'Older server without media fields is accepted');
     assert(load({thumb: '/home/u/.cache/thumbnails/large/a.png', position: 2, total: 5,
         upcoming: [{title: 'x', thumb: ''}]}).status !== null, 'Valid media fields accepted');
+    for (const dir of ['stream-thumbs', 'panel-thumbs'])
+        assert(load({thumb: `/home/u/.cache/apricus/${dir}/a.png`}).status !== null, `Accepted: ${dir}`);
     for (const bad of [{thumb: '/etc/passwd'}, {thumb: '/home/u/.cache/thumbnails/../x.png'},
         {thumb: 'file:///x/thumbnails/a.png'}, {thumb: 5}, {position: -1}, {total: 1.5},
         {upcoming: 'x'}, {upcoming: [{title: 3}]}, {upcoming: [1, 2, 3, 4].map(n => ({title: `${n}`}))},
-        {upcoming: [{title: 'a', thumb: '/tmp/x.png'}]}])
+        {upcoming: [{title: 'a', thumb: '/tmp/x.png'}]}, {thumb: '/home/u/.cache/apricus/elsewhere/a.png'}])
         assert(load(bad).status === null, `Rejected: ${JSON.stringify(bad)}`);
 }
 // Recent sources and timed pause: strict fields, closed command arguments.

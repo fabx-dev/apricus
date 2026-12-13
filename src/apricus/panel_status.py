@@ -7,6 +7,7 @@ menu is open; closed menus therefore incur no permanent player polling.
 
 import json
 import os
+import threading
 import time
 from urllib.parse import urlsplit
 
@@ -72,6 +73,16 @@ def recent_entries(config):
     for _mtime, path in dated[:4]:
         items.append((ident("video", path), "video", path, os.path.basename(path)[:160]))
     return items
+
+
+def _is_remote(path):
+    return isinstance(path, str) and path.startswith(("http://", "https://"))
+
+
+def _thumb_cache(name):
+    from apricus.stream_thumbs import ThumbCache
+
+    return ThumbCache(os.path.join(GLib.get_user_cache_dir(), "apricus", name), ttl_vod_s=86400)
 
 
 def cached_thumbnail(path):
@@ -179,19 +190,59 @@ class PanelStatus:
         self._media_checked = -10
         self._media_config = {}
         self._thumbs = {}
+        self._thumb_jobs = set()
         self._recents = (-10, [])
         self._publish()
 
-    def _thumb(self, path):
+    def _thumb(self, path, mode=None):
         now = self.clock()
         hit = self._thumbs.get(path)
         if hit is not None and now - hit[0] < _THUMB_CACHE_SECONDS:
             return hit[1]
         if len(self._thumbs) > 32:
             self._thumbs.clear()
-        found = cached_thumbnail(path)
+        found = self._remote_thumb(path, mode) if _is_remote(path) else cached_thumbnail(path)
         self._thumbs[path] = (now, found)
         return found
+
+    def _remote_thumb(self, url, mode):
+        """Cached picture of a stream or web page; a page's is made on demand."""
+        from apricus.commons import MODE_WEBPAGE
+
+        page = mode == MODE_WEBPAGE
+        try:
+            found = _thumb_cache("panel-thumbs" if page else "stream-thumbs").lookup(url) or ""
+        except Exception:  # noqa: BLE001 - a missing picture is never an error
+            found = ""
+        if not found and page and url not in self._thumb_jobs:
+            self._thumb_jobs.add(url)
+            threading.Thread(
+                target=self._make_page_thumb, args=(url,), daemon=True, name="panel-thumb"
+            ).start()
+        return found
+
+    def _make_page_thumb(self, url):
+        """Shrink the page snapshot the web player already keeps into a small thumbnail."""
+        try:
+            import hashlib
+
+            from apricus.commons import CONFIG_DIR
+            from apricus.stream_thumbs import downscale_png
+
+            # Same name the web player gives its page snapshot (importing the
+            # player here would pin Gtk 3 in the server process).
+            digest = hashlib.sha256(url.encode("utf-8")).hexdigest()[:16]
+            snapshot = os.path.join(CONFIG_DIR, f"static-{digest}.png")
+            if os.path.getsize(snapshot) > 32 * 1024 * 1024:
+                return
+            with open(snapshot, "rb") as handle:
+                data = downscale_png(handle.read())
+            if data:
+                _thumb_cache("panel-thumbs").store(url, data, False)
+        except Exception:  # noqa: BLE001 - no snapshot yet: try again on a later read
+            pass
+        finally:
+            self._thumb_jobs.discard(url)
 
     def _recent_list(self, config):
         now = self.clock()
@@ -279,7 +330,7 @@ class PanelStatus:
             "manual_stop": stopped,
             "manual_pause": policy["manual_pause"],
             "reasons": policy["active_reasons"],
-            "thumb": self._thumb(source) if mode != MODE_WEBPAGE else "",
+            "thumb": self._thumb(source, mode),
             "paused_until": int(getattr(self.server, "_pause_until", 0) or 0),
             "recents": [
                 {"id": rid, "kind": kind, "title": title}

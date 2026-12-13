@@ -376,3 +376,54 @@ def test_video_player_steps_back_through_the_queue(monkeypatch):
     assert window._queue_index == 2  # wraps to the end
     player._on_media_end(window)
     assert window._queue_index == 0
+
+
+def _png(width=1200, height=800):
+    from gi.repository import GdkPixbuf
+
+    pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, width, height)
+    pixbuf.fill(0x336699FF)
+    ok, buf = pixbuf.save_to_bufferv("png", [], [])
+    assert ok
+    return bytes(buf)
+
+
+def test_stream_thumbnail_comes_from_the_stream_cache(monkeypatch, tmp_path):
+    from apricus.panel_status import _thumb_cache
+
+    monkeypatch.setattr("apricus.panel_status.GLib.get_user_cache_dir", lambda: str(tmp_path))
+    url = "https://www.youtube.com/watch?v=AAAAAAAAAAA"
+    stored = _thumb_cache("stream-thumbs").store(url, _png(), False)
+    server, connection, changed, clock = fixture()
+    status = PanelStatus(server, connection, changed, clock)
+    found = status._thumb(url, "MODE_STREAM")
+    assert found == stored and "/stream-thumbs/" in found
+    assert status._thumb("https://example.org/none", "MODE_STREAM") == ""
+
+
+def test_page_thumbnail_is_made_from_the_page_snapshot(monkeypatch, tmp_path):
+    import hashlib
+
+    from apricus.panel_status import _thumb_cache
+
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    monkeypatch.setattr("apricus.commons.CONFIG_DIR", str(config_dir))
+    monkeypatch.setattr("apricus.panel_status.GLib.get_user_cache_dir", lambda: str(tmp_path / "c"))
+    url = "https://example.org/clock"
+    digest = hashlib.sha256(url.encode()).hexdigest()[:16]
+    (config_dir / f"static-{digest}.png").write_bytes(_png(2560, 1440))
+    server, connection, changed, clock = fixture()
+    status = PanelStatus(server, connection, changed, clock)
+    status._thumb_jobs.add(url)
+    status._make_page_thumb(url)  # the worker thread's body, run inline
+    assert url not in status._thumb_jobs
+    found = _thumb_cache("panel-thumbs").lookup(url)
+    assert found and "/panel-thumbs/" in found
+    from apricus.stream_thumbs import decode_size
+
+    assert decode_size(open(found, "rb").read())[0] <= 640  # a thumbnail, not the 2K snapshot
+    # No snapshot yet: nothing is made and nothing breaks.
+    status._thumb_jobs.add("https://example.org/other")
+    status._make_page_thumb("https://example.org/other")
+    assert _thumb_cache("panel-thumbs").lookup("https://example.org/other") is None

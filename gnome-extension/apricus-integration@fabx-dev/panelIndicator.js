@@ -20,11 +20,13 @@ const CARD_INFO_STYLE = 'background-color: rgba(0,0,0,0.55); border-radius: 10px
 const MODE_LABEL = {MODE_VIDEO: 'Video', MODE_STREAM: 'Streaming', MODE_PLAYLIST: 'Playlist',
     MODE_WEBPAGE: 'Web page'};
 
-// Only absolute local thumbnails from a thumbnail cache are ever used as a
+// Only absolute local thumbnails from a thumbnail cache (freedesktop, or Apricus's own
+// stream and page caches) are ever used as a
 // background; anything else is ignored (the card keeps its plain colour).
 function safeThumb(path) {
     return typeof path === 'string' && path.length <= 1024 && path.startsWith('/') &&
-        path.includes('/thumbnails/') && path.endsWith('.png') && !path.split('/').includes('..');
+        /\/(thumbnails|stream-thumbs|panel-thumbs)\//.test(path) && path.endsWith('.png') &&
+        !path.split('/').includes('..');
 }
 function artStyle(base, path) {
     return safeThumb(path) ?
@@ -48,7 +50,13 @@ export class ApricusPanelIndicator {
             gicon: Gio.FileIcon.new(extension.dir.get_child('apricus-symbolic.svg')),
             style_class: 'system-status-icon',
         });
-        this._button.add_child(this._icon);
+        // Status dot on the corner of the icon: green playing, yellow paused, red error.
+        this._dot = new St.Widget({visible: false, x_align: Clutter.ActorAlign.END,
+            y_align: Clutter.ActorAlign.END, translation_x: 3, translation_y: 3});
+        this._iconBox = new St.Widget({layout_manager: new Clutter.BinLayout()});
+        this._iconBox.add_child(this._icon);
+        this._iconBox.add_child(this._dot);
+        this._button.add_child(this._iconBox);
         this._button.connect('captured-event', (_actor, event) => this._onPanelEvent(event));
         // Now-playing card: thumbnail background, mode chip, title, status.
         this._cardItem = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
@@ -279,7 +287,8 @@ export class ApricusPanelIndicator {
     }
 
     _render() {
-        if (!this._proxy)
+        // A late status callback can arrive after teardown has begun.
+        if (!this._proxy || this._destroyed)
             return;
         const proxy = this._proxy;
         const model = menuModel(proxy.status, proxy.pending);
@@ -308,8 +317,11 @@ export class ApricusPanelIndicator {
         this._action.child.icon_name = model.action === 'pause' ?
             'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
         this._icon.opacity = ['stopped', 'unavailable'].includes(model.state) ? 120 : 255;
-        this._icon.set_style(model.state === 'error' ? 'color: #ff7b63;' :
-            model.state === 'paused' ? 'color: #f5c211;' : '');
+        const dot = {playing: '#33d17a', paused: '#f5c211', error: '#ff7b63'}[model.state];
+        this._dot.visible = Boolean(dot);
+        if (dot)
+            this._dot.set_style(`width: 6px; height: 6px; border-radius: 5px; background-color: ${dot}; ` +
+                'border: 1px solid rgba(0, 0, 0, 0.85);');
         const status = proxy.status;
         const enhanced = status?.controls_version === 2;
         const audio = enhanced && ['MODE_VIDEO', 'MODE_STREAM'].includes(status.mode) &&
@@ -387,6 +399,7 @@ export class ApricusPanelIndicator {
     }
 
     destroy() {
+        this._destroyed = true;
         this._stopRefresh();
         if (this._volumeTimer)
             GLib.source_remove(this._volumeTimer);
