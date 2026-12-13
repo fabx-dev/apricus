@@ -2,7 +2,9 @@
 
 ## 2.2.0 — 2026-12-13
 
-A review of every tab for clarity. No change to playback or to the GNOME extension (still version 8).
+A review of every tab for clarity. Playback is unchanged. The GNOME extension is now version 9: update it with the two steps in Settings → GNOME extension (Snap/Flatpak).
+
+- GNOME panel: dragging the volume slider is smooth. The knob no longer jumps back while you drag, the menu no longer flips to "Updating playback…", and the last position is always applied.
 
 - All tabs share the same header banner and layout.
 - Library: the folder card (rescan, open, choose) is at the top, a fixed bar holds Add to playlist and Apply selected, double-click or Enter applies a video, and an empty state explains what to do. Play/Pause (already in Now Playing) and Quit are gone from this tab.
