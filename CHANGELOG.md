@@ -10,6 +10,7 @@ A review of every tab for clarity. No change to playback or to the GNOME extensi
 - Now Playing: Up next now lists the videos after the current one instead of the first three; volume and mute are hidden for playlists and web pages.
 - Streaming and Web Page: clearer layout, recent sources in their own group with Clear, one primary action per card.
 - Settings: header banner and a complete keyboard and mouse shortcuts guide.
+- Settings (Snap and Flatpak): after an Apricus update the GNOME extension stays old on the host and Settings used to say nothing. The update command now stays visible while the extension is active, and says "Update available" when the installed version is older than the bundled one.
 - Translations: the five languages are in sync (it, de, fr, es, ja) and strings that were hard-coded in English (row menus, toasts) are now translated. The de, fr, es and ja texts have not been reviewed by native speakers.
 ## 2.1.4 — 2026-12-13
 
