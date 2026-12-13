@@ -4449,6 +4449,12 @@ class ControlPanel(Adw.Application):
         box.set_margin_bottom(24)
         box.set_margin_start(24)
         box.set_margin_end(24)
+        hero, _refs = self._build_hero(
+            "preferences-system-symbolic",
+            _("Settings"),
+            _("Choose how the wallpaper behaves on your desktop"),
+        )
+        box.append(hero)
         config = getattr(self, "config", None) or {}
         behaviour = Adw.PreferencesGroup()
         behaviour.set_title(_("Behaviour"))
@@ -4569,8 +4575,8 @@ class ControlPanel(Adw.Application):
         config_row.add_suffix(config_btn)
         system.add(config_row)
         help_row = Adw.ActionRow()
-        help_row.set_title(_("How to select videos"))
-        help_row.set_subtitle(_("Selection shortcuts for the library"))
+        help_row.set_title(_("Keyboard and mouse shortcuts"))
+        help_row.set_subtitle(_("Selecting, applying and reordering videos"))
         help_btn = Gtk.Button(label=_("Show"))
         help_btn.set_valign(Gtk.Align.CENTER)
         help_btn.connect("clicked", self._on_selection_help)
@@ -4982,12 +4988,13 @@ class ControlPanel(Adw.Application):
 
     def _on_selection_help(self, *_args):
         dialog = Adw.AlertDialog(
-            heading=_("How to select videos"),
+            heading=_("Keyboard and mouse shortcuts"),
             body=(
                 _(
-                    "Click to select a video.\n"
-                    "Ctrl+click or Shift+click selects more than one.\n"
-                    "Apply lets you choose the monitor."
+                    "Library: click selects a video; Ctrl+click or Shift+click "
+                    "selects more than one; double-click applies it.\n"
+                    "Playlist: drag a row or press Alt+Up / Alt+Down to reorder.\n"
+                    "Ctrl+R rescans the library folder."
                 )
             ),
         )
