@@ -131,7 +131,8 @@ export class ApricusPanelIndicator {
         this._action.setIcon(model.action === 'pause' ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic');
         const status = proxy.status;
         const enhanced = status?.controls_version === 2;
-        const audio = enhanced && ['MODE_VIDEO', 'MODE_STREAM'].includes(status.mode);
+        const audio = enhanced && ['MODE_VIDEO', 'MODE_STREAM'].includes(status.mode) &&
+            status.has_audio !== false;
         this._title.label.text = status?.title || 'Apricus';
         this._title.setIcon(status?.mode === 'MODE_WEBPAGE' ? 'web-browser-symbolic' :
             status?.mode === 'MODE_PLAYLIST' ? 'view-list-symbolic' : 'video-x-generic-symbolic');

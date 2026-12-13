@@ -132,6 +132,17 @@ assert(panel._next.visible && panel._next.sensitive, 'Next offered for a playlis
 panel._next.activate();
 assert(proxy.commands.pop() === 'panel_next', 'Next command');
 assert(!panel._interact.visible, 'Interact hidden outside webpage mode');
+proxy.status = {...proxy.status, mode: 'MODE_VIDEO', has_audio: true};
+proxy.changed();
+assert(panel._volumeRow.visible && panel._audio.visible, 'Volume offered when the media has audio');
+proxy.status = {...proxy.status, has_audio: false};
+proxy.changed();
+assert(!panel._volumeRow.visible && !panel._audio.visible, 'No volume for media without audio');
+proxy.status = {...proxy.status, has_audio: undefined};
+proxy.changed();
+assert(panel._volumeRow.visible, 'Older servers without has_audio keep the volume');
+proxy.status = {...proxy.status, mode: 'MODE_PLAYLIST', can_next: true};
+proxy.changed();
 proxy.status = {...proxy.status, mode: 'MODE_WEBPAGE', can_next: false, can_interact: true};
 proxy.changed();
 assert(!panel._next.visible && panel._interact.visible && panel._interact.sensitive, 'Webpage mode menu');

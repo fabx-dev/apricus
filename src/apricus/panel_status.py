@@ -78,6 +78,7 @@ class PanelStatus:
         self.value = None
         self.observed = "unavailable"
         self.failed = False
+        self.has_audio = True  # unknown until the player says otherwise
         self.source = 0
         self.deadline = 0
         self.pending = None
@@ -145,6 +146,7 @@ class PanelStatus:
             "manual_stop": stopped,
             "manual_pause": policy["manual_pause"],
             "reasons": policy["active_reasons"],
+            "has_audio": self.has_audio,
             "has_source": self.server.config.get(CONFIG_KEY_MODE, MODE_NULL) != MODE_NULL,
             "error": self.failed and not stopped,
         }
@@ -199,12 +201,13 @@ class PanelStatus:
         token = self.pending = Gio.Cancellable()
         web = self.server.config.get(CONFIG_KEY_MODE) == MODE_WEBPAGE
 
-        def finish(state, failed):
+        def finish(state, failed, has_audio=True):
             if self.closed or self.pending is not token:
                 return
             self.pending = None
             self.observed = state if state in {"playing", "paused"} else "unavailable"
             self.failed = failed
+            self.has_audio = has_audio
             self._publish()
 
         def state_reply(value, error):
@@ -215,13 +218,19 @@ class PanelStatus:
             elif web:
                 finish("playing" if value else "paused", False)
             else:
-                self.rpc(
-                    DBUS_NAME_PLAYER,
-                    "last_error",
-                    [],
-                    lambda last, failure: finish(value, bool(last) and not failure),
-                    prop=True,
-                )
+
+                def error_reply(last, failure):
+                    failed = bool(last) and not failure
+
+                    def audio_reply(audio, audio_error):
+                        # Older players lack the property: keep the controls.
+                        finish(value, failed, True if audio_error else bool(audio))
+
+                    if self.closed or self.pending is not token:
+                        return
+                    self.rpc(DBUS_NAME_PLAYER, "has_audio", [], audio_reply, prop=True)
+
+                self.rpc(DBUS_NAME_PLAYER, "last_error", [], error_reply, prop=True)
 
         self.rpc(
             DBUS_NAME_PLAYER,
@@ -240,13 +249,15 @@ class PanelStatus:
                 else props.get("playback_state", "unavailable")
             )
             failed = False if web else bool(props.get("last_error", ""))
+            has_audio = True if web else bool(props.get("has_audio", True))
         except GLib.Error:
-            state, failed = "unavailable", False
+            state, failed, has_audio = "unavailable", False, True
         if self.closed or self.pending is not token:
             return
         self.pending = None
         self.observed = state if state in {"playing", "paused"} else "unavailable"
         self.failed = failed
+        self.has_audio = has_audio
         self._publish()
 
     def close(self):
