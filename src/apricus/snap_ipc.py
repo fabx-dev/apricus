@@ -136,6 +136,8 @@ class ServiceProxy:
         "panel_volume",
         "panel_mute",
         "panel_next",
+        "panel_pause_for",
+        "panel_play_recent",
         "next_item",
         "null",
         "video",

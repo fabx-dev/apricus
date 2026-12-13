@@ -126,6 +126,14 @@ export class ApricusPanelIndicator {
         this._upcoming = new PopupMenu.PopupMenuSection();
         this._button.menu.addMenuItem(this._upcoming);
         this._upcomingShown = null;
+        this._recentMenu = new PopupMenu.PopupSubMenuMenuItem(_('Recent'));
+        this._button.menu.addMenuItem(this._recentMenu);
+        this._recentShown = null;
+        this._pauseMenu = new PopupMenu.PopupSubMenuMenuItem(_('Pause for…'));
+        for (const [label, minutes] of [[_('30 minutes'), 30], [_('1 hour'), 60], [_('2 hours'), 120],
+            [_('Until tomorrow'), -1]])
+            this._pauseMenu.menu.addAction(label, () => this._proxy.command('panel_pause_for', minutes));
+        this._button.menu.addMenuItem(this._pauseMenu);
         this._webSeparator = new PopupMenu.PopupSeparatorMenuItem();
         this._button.menu.addMenuItem(this._webSeparator);
         this._interact = this._addAction(_('Interact with webpage'), 'web-browser-symbolic',
@@ -220,6 +228,17 @@ export class ApricusPanelIndicator {
         return Clutter.EVENT_PROPAGATE;
     }
 
+    _renderRecents(items) {
+        const key = JSON.stringify(items);
+        if (key === this._recentShown)
+            return;
+        this._recentShown = key;
+        this._recentMenu.menu.removeAll();
+        for (const entry of items)
+            this._recentMenu.menu.addAction(entry.title || _('Untitled'),
+                () => this._proxy.command('panel_play_recent', entry.id));
+    }
+
     _renderUpcoming(items) {
         const key = JSON.stringify(items);
         if (key === this._upcomingShown)
@@ -265,6 +284,10 @@ export class ApricusPanelIndicator {
             text = _('Paused automatically: %s').format(model.reasons.map(r => reasons[r]).join(', '));
         else if (model.transitioning)
             text = _('Updating playback…');
+        if (proxy.status?.paused_until > 0 && model.state === 'paused') {
+            const until = GLib.DateTime.new_from_unix_local(proxy.status.paused_until);
+            text = _('Paused until %s').format(until.format('%H:%M'));
+        }
         if (proxy.problem)
             text = proxy.problem === 'command' ? _('Command failed; try again') : _('Status unavailable; open Apricus');
         if (proxy.pending)
@@ -291,6 +314,12 @@ export class ApricusPanelIndicator {
         this._upcomingSeparator.visible = upcoming.length > 0;
         (this._upcoming.actor ?? this._upcoming.box).visible = upcoming.length > 0;
         this._renderUpcoming(upcoming);
+        const recents = enhanced ? (status.recents ?? []) : [];
+        this._recentMenu.visible = recents.length > 0;
+        this._renderRecents(recents);
+        this._recentMenu.setSensitive(!proxy.pending);
+        this._pauseMenu.visible = enhanced && Boolean(status.has_source);
+        this._pauseMenu.setSensitive(model.stop && !proxy.pending);
         this._next.visible = enhanced && status.mode === 'MODE_PLAYLIST';
         this._setEnabled(this._next, Boolean(status?.can_next) && !proxy.pending);
         this._audioSeparator.visible = audio;
