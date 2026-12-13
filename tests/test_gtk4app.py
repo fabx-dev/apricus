@@ -4448,4 +4448,4 @@ def test_playlist_total_and_playing_marker():
 
 
 def test_popover_menu_entries_are_left_aligned():
-    _run("popover_menu_entries_are_left_aligned")
+    _run_display("popover_menu_entries_are_left_aligned")
