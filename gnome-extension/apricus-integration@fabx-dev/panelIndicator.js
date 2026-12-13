@@ -13,7 +13,8 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import {ServerProxy} from './serverProxy.js';
 import {menuModel} from './panelModel.js';
 
-const CARD_STYLE = 'height: 9.5em; border-radius: 14px; padding: 8px; ' +
+// Fixed width: the menu must not grow or shrink when the status text changes.
+const CARD_STYLE = 'width: 22em; height: 9.5em; border-radius: 14px; padding: 8px; ' +
     'background-color: #2b3040;';
 const CARD_INFO_STYLE = 'background-color: rgba(0,0,0,0.55); border-radius: 10px; padding: 6px 10px;';
 const MODE_LABEL = {MODE_VIDEO: 'Video', MODE_STREAM: 'Streaming', MODE_PLAYLIST: 'Playlist',
@@ -162,10 +163,10 @@ export class ApricusPanelIndicator {
     }
 
     _circle(label, icon, callback, primary = false) {
-        const size = primary ? 20 : 16;
+        const size = 18;
         const button = new St.Button({
             style_class: 'icon-button',
-            style: primary ? 'background-color: #e95420; color: white; padding: 12px;' : 'padding: 9px;',
+            style: primary ? 'background-color: #e95420; color: white; padding: 11px;' : 'padding: 11px;',
             can_focus: true, reactive: true, track_hover: true,
             accessible_name: label,
             child: new St.Icon({icon_name: icon, icon_size: size}),
