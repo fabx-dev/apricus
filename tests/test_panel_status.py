@@ -124,3 +124,48 @@ def test_direct_observation_reads_has_audio_from_the_player():
         assert status.value["has_audio"] is expected
         with patch("apricus.panel_status.GLib.source_remove"):
             status.close()
+
+
+def test_payload_carries_thumbnail_position_and_upcoming(tmp_path, monkeypatch):
+    import hashlib
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    videos = [f"/v/clip{i}.mp4" for i in range(5)]
+    large = tmp_path / "thumbnails" / "large"
+    large.mkdir(parents=True)
+    digest = hashlib.md5(  # noqa: S324
+        GLib.filename_to_uri(videos[2], None).encode(), usedforsecurity=False
+    ).hexdigest()
+    (large / f"{digest}.png").write_bytes(b"png")
+    server, connection, changed, clock = fixture()
+    server.config = {
+        "mode": "MODE_PLAYLIST",
+        "playlist": {"Default": videos},
+    }
+    status = PanelStatus(server, None, changed, clock)
+    status._media_config = {"playlist_position": {"Default": 3}}
+    status._media_checked = 10**9  # keep the injected position
+    status._publish()
+    value = status.value
+    assert (value["position"], value["total"]) == (4, 5)
+    assert value["title"] == "clip3.mp4"
+    assert [u["title"] for u in value["upcoming"]] == ["clip4.mp4", "clip0.mp4", "clip1.mp4"]
+    assert value["thumb"] == ""  # clip3 has no cached thumbnail
+    status._media_config = {"playlist_position": {"Default": 2}}
+    status._thumbs.clear()
+    status._publish()
+    assert status.value["thumb"] == str(large / f"{digest}.png")
+    assert status.value["upcoming"][0]["thumb"] == ""
+    # Single video: no playlist fields, web pages never expose a thumbnail path.
+    server.config = {"mode": "MODE_WEBPAGE", "data_source": {"Default": "https://example.com/x"}}
+    status._publish()
+    assert status.value["thumb"] == "" and status.value["total"] == 0
+    assert status.value["upcoming"] == []
+
+
+def test_cached_thumbnail_rejects_odd_paths(tmp_path, monkeypatch):
+    from apricus.panel_status import cached_thumbnail
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    for bad in ("", None, "relative.mp4", "https://x/y.mp4", "/a\nb.mp4", 42):
+        assert cached_thumbnail(bad) == ""

@@ -102,4 +102,26 @@ assert(paints === before && transport.unsubscribed === 3, 'Destroy ignores late 
     assert(vt.requests.length === 1 && vt.requests[0].method !== 'panel_volume',
         'Status is re-read once the volume settles');
 }
+
+// Presentation fields: optional, typed and bounded; thumbnails only from a thumbnail cache.
+{
+    const full = {...base, controls_version: 2, title: 't', mode: 'MODE_PLAYLIST', volume: 40, muted: false,
+        auto_muted: false, can_next: true, can_interact: false};
+    function load(extra) {
+        const t = {...transport, requests: [], events: []};
+        t.call = function(owner, method, callback) { this.requests.push({owner, method, callback}); };
+        const px = new ServerProxy(() => {}, t);
+        t.owner(':1.30');
+        t.requests.shift().callback(JSON.stringify({...full, ...extra}), null);
+        return px;
+    }
+    assert(load({}).status !== null, 'Older server without media fields is accepted');
+    assert(load({thumb: '/home/u/.cache/thumbnails/large/a.png', position: 2, total: 5,
+        upcoming: [{title: 'x', thumb: ''}]}).status !== null, 'Valid media fields accepted');
+    for (const bad of [{thumb: '/etc/passwd'}, {thumb: '/home/u/.cache/thumbnails/../x.png'},
+        {thumb: 'file:///x/thumbnails/a.png'}, {thumb: 5}, {position: -1}, {total: 1.5},
+        {upcoming: 'x'}, {upcoming: [{title: 3}]}, {upcoming: [1, 2, 3, 4].map(n => ({title: `${n}`}))},
+        {upcoming: [{title: 'a', thumb: '/tmp/x.png'}]}])
+        assert(load(bad).status === null, `Rejected: ${JSON.stringify(bad)}`);
+}
 print('Panel model and proxy: PASS');

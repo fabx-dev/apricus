@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GioUnix from 'gi://GioUnix';
 import GLib from 'gi://GLib';
@@ -12,6 +13,24 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import {ServerProxy} from './serverProxy.js';
 import {menuModel} from './panelModel.js';
 
+const CARD_STYLE = 'height: 9.5em; border-radius: 14px; padding: 8px; ' +
+    'background-color: #2b3040;';
+const CARD_INFO_STYLE = 'background-color: rgba(0,0,0,0.55); border-radius: 10px; padding: 6px 10px;';
+const MODE_LABEL = {MODE_VIDEO: 'Video', MODE_STREAM: 'Streaming', MODE_PLAYLIST: 'Playlist',
+    MODE_WEBPAGE: 'Web page'};
+
+// Only absolute local thumbnails from a thumbnail cache are ever used as a
+// background; anything else is ignored (the card keeps its plain colour).
+function safeThumb(path) {
+    return typeof path === 'string' && path.length <= 1024 && path.startsWith('/') &&
+        path.includes('/thumbnails/') && path.endsWith('.png') && !path.split('/').includes('..');
+}
+function artStyle(base, path) {
+    return safeThumb(path) ?
+        `${base} background-image: url("file://${encodeURI(path)}"); background-size: cover; background-position: center;` :
+        base;
+}
+
 export class ApricusPanelIndicator {
     constructor(extension) {
         try {
@@ -24,28 +43,45 @@ export class ApricusPanelIndicator {
 
     _build(extension) {
         this._button = new PanelMenu.Button(0.0, 'Apricus');
-        this._button.add_child(new St.Icon({
+        this._icon = new St.Icon({
             gicon: Gio.FileIcon.new(extension.dir.get_child('apricus-symbolic.svg')),
             style_class: 'system-status-icon',
-        }));
-        this._title = new PopupMenu.PopupImageMenuItem('Apricus', 'video-x-generic-symbolic',
-            {reactive: false, can_focus: false});
-        this._title.label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-        this._title.label.set_style('max-width: 280px; font-weight: bold;');
-        this._button.menu.addMenuItem(this._title);
-        this._status = new PopupMenu.PopupMenuItem('', {reactive: false, can_focus: false});
-        this._status.label.set_style('max-width: 320px;');
-        this._button.menu.addMenuItem(this._status);
-        this._button.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        this._action = this._addAction(_('Resume'), 'media-playback-start-symbolic', () => {
+        });
+        this._button.add_child(this._icon);
+        this._button.connect('captured-event', (_actor, event) => this._onPanelEvent(event));
+        // Now-playing card: thumbnail background, mode chip, title, status.
+        this._cardItem = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
+        this._cardArt = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, style: CARD_STYLE});
+        this._cardArt.add_child(new St.Widget({y_expand: true}));
+        const info = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, style: CARD_INFO_STYLE});
+        this._mode = new St.Label({text: '', style: 'font-size: 0.8em; color: rgba(255,255,255,0.75);'});
+        this._title = new St.Label({text: 'Apricus', style: 'font-weight: bold; font-size: 1.15em; color: white;'});
+        this._title.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        this._status = new St.Label({text: '', style: 'font-size: 0.9em; color: rgba(255,255,255,0.85);'});
+        this._status.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        info.add_child(this._mode);
+        info.add_child(this._title);
+        info.add_child(this._status);
+        this._cardArt.add_child(info);
+        this._cardItem.add_child(this._cardArt);
+        this._button.menu.addMenuItem(this._cardItem);
+        // Round transport buttons.
+        this._controlsItem = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
+        this._controls = new St.BoxLayout({x_expand: true, x_align: Clutter.ActorAlign.CENTER,
+            style: 'spacing: 14px; padding: 4px 0;'});
+        this._stop = this._circle(_('Stop'), 'media-playback-stop-symbolic',
+            () => this._proxy.command('stop_playback'));
+        this._action = this._circle(_('Resume'), 'media-playback-start-symbolic', () => {
             const model = menuModel(this._proxy.status, this._proxy.pending);
             if (model.method)
                 this._proxy.command(model.method);
-        });
-        this._stop = this._addAction(_('Stop'), 'media-playback-stop-symbolic',
-            () => this._proxy.command('stop_playback'));
-        this._next = this._addAction(_('Next'), 'media-skip-forward-symbolic',
+        }, true);
+        this._next = this._circle(_('Next'), 'media-skip-forward-symbolic',
             () => this._proxy.command('panel_next'));
+        for (const button of [this._stop, this._action, this._next])
+            this._controls.add_child(button);
+        this._controlsItem.add_child(this._controls);
+        this._button.menu.addMenuItem(this._controlsItem);
         this._audioSeparator = new PopupMenu.PopupSeparatorMenuItem();
         this._button.menu.addMenuItem(this._audioSeparator);
         this._audio = new PopupMenu.PopupSwitchMenuItem(_('Audio'), true);
@@ -84,6 +120,11 @@ export class ApricusPanelIndicator {
             });
         });
         this._button.menu.addMenuItem(this._volumeRow);
+        this._upcomingSeparator = new PopupMenu.PopupSeparatorMenuItem(_('Up next'));
+        this._button.menu.addMenuItem(this._upcomingSeparator);
+        this._upcoming = new PopupMenu.PopupMenuSection();
+        this._button.menu.addMenuItem(this._upcoming);
+        this._upcomingShown = null;
         this._webSeparator = new PopupMenu.PopupSeparatorMenuItem();
         this._button.menu.addMenuItem(this._webSeparator);
         this._interact = this._addAction(_('Interact with webpage'), 'web-browser-symbolic',
@@ -120,6 +161,86 @@ export class ApricusPanelIndicator {
         this._sendVolumeNow();
     }
 
+    _circle(label, icon, callback, primary = false) {
+        const size = primary ? 20 : 16;
+        const button = new St.Button({
+            style_class: 'icon-button',
+            style: primary ? 'background-color: #e95420; color: white; padding: 12px;' : 'padding: 9px;',
+            can_focus: true, reactive: true, track_hover: true,
+            accessible_name: label,
+            child: new St.Icon({icon_name: icon, icon_size: size}),
+        });
+        button.connect('clicked', callback);
+        return button;
+    }
+
+    _setEnabled(button, enabled) {
+        button.reactive = Boolean(enabled);
+        button.can_focus = Boolean(enabled);
+        button.opacity = enabled ? 255 : 90;
+    }
+
+    _onPanelEvent(event) {
+        const type = event.type();
+        if (type === Clutter.EventType.BUTTON_PRESS && event.get_button() === 2) {
+            // Middle click: pause or resume without opening the menu.
+            const model = menuModel(this._proxy.status, this._proxy.pending);
+            if (model.method)
+                this._proxy.command(model.method);
+            return Clutter.EVENT_STOP;
+        }
+        if (type === Clutter.EventType.SCROLL) {
+            const status = this._proxy.status;
+            if (!(status?.controls_version === 2 && ['MODE_VIDEO', 'MODE_STREAM'].includes(status.mode) &&
+                status.has_audio !== false))
+                return Clutter.EVENT_PROPAGATE;
+            let step = 0;
+            const direction = event.get_scroll_direction();
+            if (direction === Clutter.ScrollDirection.UP)
+                step = 5;
+            else if (direction === Clutter.ScrollDirection.DOWN)
+                step = -5;
+            else if (direction === Clutter.ScrollDirection.SMOOTH)
+                step = event.get_scroll_delta()[1] < 0 ? 5 : -5;
+            if (!step)
+                return Clutter.EVENT_PROPAGATE;
+            const volume = Math.max(0, Math.min(100, (this._pendingScrollVolume ?? status.volume) + step));
+            this._pendingScrollVolume = volume;
+            this._proxy.command('panel_volume', volume);
+            if (this._scrollReset)
+                GLib.source_remove(this._scrollReset);
+            this._scrollReset = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 800, () => {
+                this._scrollReset = 0;
+                this._pendingScrollVolume = null;
+                return GLib.SOURCE_REMOVE;
+            });
+            return Clutter.EVENT_STOP;
+        }
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    _renderUpcoming(items) {
+        const key = JSON.stringify(items);
+        if (key === this._upcomingShown)
+            return;
+        this._upcomingShown = key;
+        this._upcoming.removeAll();
+        for (const entry of items) {
+            const row = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
+            const box = new St.BoxLayout({x_expand: true, style: 'spacing: 10px;'});
+            box.add_child(new St.Widget({
+                style: artStyle('width: 3.2em; height: 1.8em; border-radius: 6px; background-color: #3a3f4f;',
+                    entry.thumb),
+            }));
+            const label = new St.Label({text: entry.title, y_align: Clutter.ActorAlign.CENTER,
+                x_expand: true});
+            label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            box.add_child(label);
+            row.add_child(box);
+            this._upcoming.addMenuItem(row);
+        }
+    }
+
     _addAction(label, icon, callback) {
         const item = new PopupMenu.PopupImageMenuItem(label, icon);
         item.connect('activate', callback);
@@ -147,19 +268,30 @@ export class ApricusPanelIndicator {
             text = proxy.problem === 'command' ? _('Command failed; try again') : _('Status unavailable; open Apricus');
         if (proxy.pending)
             text = _('Updating playback…');
-        this._status.label.text = text;
+        this._status.text = text;
         this._button.accessible_name = `Apricus: ${text}`;
-        this._action.label.text = model.action === 'pause' ? _('Pause') : _('Resume');
-        this._action.setIcon(model.action === 'pause' ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic');
+        this._action.accessible_name = model.action === 'pause' ? _('Pause') : _('Resume');
+        this._action.child.icon_name = model.action === 'pause' ?
+            'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
+        this._icon.opacity = ['stopped', 'unavailable'].includes(model.state) ? 120 : 255;
+        this._icon.set_style(model.state === 'error' ? 'color: #ff7b63;' :
+            model.state === 'paused' ? 'color: #f5c211;' : '');
         const status = proxy.status;
         const enhanced = status?.controls_version === 2;
         const audio = enhanced && ['MODE_VIDEO', 'MODE_STREAM'].includes(status.mode) &&
             status.has_audio !== false;
-        this._title.label.text = status?.title || 'Apricus';
-        this._title.setIcon(status?.mode === 'MODE_WEBPAGE' ? 'web-browser-symbolic' :
-            status?.mode === 'MODE_PLAYLIST' ? 'view-list-symbolic' : 'video-x-generic-symbolic');
+        this._title.text = status?.title || 'Apricus';
+        let chip = MODE_LABEL[status?.mode] ? _(MODE_LABEL[status.mode]) : '';
+        if (status?.mode === 'MODE_PLAYLIST' && status.position && status.total)
+            chip = _('Playlist · %s of %s').format(status.position, status.total);
+        this._mode.text = chip;
+        this._cardArt.set_style(artStyle(CARD_STYLE, status?.thumb));
+        const upcoming = enhanced && status.mode === 'MODE_PLAYLIST' ? (status.upcoming ?? []) : [];
+        this._upcomingSeparator.visible = upcoming.length > 0;
+        (this._upcoming.actor ?? this._upcoming.box).visible = upcoming.length > 0;
+        this._renderUpcoming(upcoming);
         this._next.visible = enhanced && status.mode === 'MODE_PLAYLIST';
-        this._next.setSensitive(Boolean(status?.can_next) && !proxy.pending);
+        this._setEnabled(this._next, Boolean(status?.can_next) && !proxy.pending);
         this._audioSeparator.visible = audio;
         this._audio.visible = audio;
         this._volumeRow.visible = audio;
@@ -180,8 +312,8 @@ export class ApricusPanelIndicator {
         this._webSeparator.visible = enhanced && status.mode === 'MODE_WEBPAGE';
         this._interact.visible = enhanced && status.mode === 'MODE_WEBPAGE';
         this._interact.setSensitive(Boolean(status?.can_interact) && !proxy.pending);
-        this._action.setSensitive(Boolean(model.method));
-        this._stop.setSensitive(model.stop);
+        this._setEnabled(this._action, Boolean(model.method));
+        this._setEnabled(this._stop, model.stop);
         this._open.setSensitive(!proxy.pending);
     }
 
@@ -197,7 +329,7 @@ export class ApricusPanelIndicator {
             if (!app || !app.launch([], global.create_app_launch_context(0, -1)))
                 throw new Error('Launcher unavailable');
         } catch (_error) {
-            this._status.label.text = _('Unable to open Apricus');
+            this._status.text = _('Unable to open Apricus');
         }
     }
 
@@ -212,6 +344,9 @@ export class ApricusPanelIndicator {
         if (this._volumeTimer)
             GLib.source_remove(this._volumeTimer);
         this._volumeTimer = 0;
+        if (this._scrollReset)
+            GLib.source_remove(this._scrollReset);
+        this._scrollReset = 0;
         this._proxy?.destroy();
         this._proxy = null;
         if (this._menuId)

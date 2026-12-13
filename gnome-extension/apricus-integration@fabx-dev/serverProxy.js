@@ -15,6 +15,25 @@ const METHODS = new Set(['pause_playback', 'start_playback', 'stop_playback',
     'resume_playback', 'show_gui', 'panel_next', 'web_interact', 'panel_volume', 'panel_mute']);
 
 // Dependency injection keeps owner/race/disposal tests independent of Shell.
+// Optional presentation fields: absent on an older server, strictly typed and
+// bounded when present. Thumbnail paths are only ever read as local images.
+const THUMB = /^\/[^\0\n]*\/thumbnails\/[^\0\n]*\.png$/;
+function validThumb(value) {
+    return value === undefined || value === '' ||
+        (typeof value === 'string' && value.length <= 1024 && THUMB.test(value) &&
+            !value.split('/').includes('..'));
+}
+function validMedia(status) {
+    const count = value => value === undefined || (Number.isInteger(value) && value >= 0 && value <= 100000);
+    if (!validThumb(status.thumb) || !count(status.position) || !count(status.total))
+        return false;
+    if (status.upcoming === undefined)
+        return true;
+    return Array.isArray(status.upcoming) && status.upcoming.length <= 3 &&
+        status.upcoming.every(item => item && typeof item.title === 'string' &&
+            Array.from(item.title).length <= 160 && validThumb(item.thumb));
+}
+
 export class ServerProxy {
     constructor(changed, transport = new AutoTransport()) {
         this._changed = changed;
@@ -90,6 +109,8 @@ export class ServerProxy {
                     !Number.isInteger(status.volume) || status.volume < 0 || status.volume > 100 ||
                     !['muted', 'auto_muted', 'can_next', 'can_interact'].every(key => typeof status[key] === 'boolean')))
                     throw new Error('Invalid controls');
+                if (status.controls_version === 2 && !validMedia(status))
+                    throw new Error('Invalid media');
                 if (status.revision < this._revision)
                     return;
                 this._revision = status.revision;
