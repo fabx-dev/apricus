@@ -110,6 +110,10 @@ export class ServerProxy {
             return;
         if (['panel_next', 'web_interact', 'panel_volume', 'panel_mute'].includes(method) && this.status?.controls_version !== 2)
             return;
+        if (method === 'panel_volume') {
+            this._sendVolume(value);
+            return;
+        }
         if (this._disposed || !this._owner || this.pending || !METHODS.has(method))
             return;
         const epoch = this._epoch;
@@ -126,6 +130,40 @@ export class ServerProxy {
                 this.refresh();
         }, method === 'panel_volume' ? new GLib.Variant('(i)', [value]) :
             method === 'panel_mute' ? new GLib.Variant('(b)', [value]) : null);
+    }
+
+    // Volume is sent on its own channel: dragging the slider must not flip the
+    // whole menu to "updating", and the last position must never be dropped
+    // because an earlier value is still in flight (only the newest is queued).
+    _sendVolume(value) {
+        if (this._disposed || !this._owner || !METHODS.has('panel_volume'))
+            return;
+        if (this._volumeBusy) {
+            this._volumeNext = value;
+            return;
+        }
+        const epoch = this._epoch;
+        this._volumeBusy = true;
+        this._transport.call(this._owner, 'panel_volume', (_reply, error) => {
+            if (this._disposed || epoch !== this._epoch) {
+                this._volumeBusy = false;
+                this._volumeNext = null;
+                return;
+            }
+            this._volumeBusy = false;
+            const next = this._volumeNext;
+            this._volumeNext = null;
+            if (next !== null && next !== undefined) {
+                this._sendVolume(next);
+                return;
+            }
+            if (error) {
+                this.problem = 'command';
+                this._changed(this);
+                return;
+            }
+            this.refresh();
+        }, new GLib.Variant('(i)', [value]));
     }
 
     get generation() {

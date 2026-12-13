@@ -62,16 +62,24 @@ export class ApricusPanelIndicator {
         this._slider.accessible_name = _('Volume');
         this._slider.x_expand = true;
         this._volumeRow.add_child(this._slider);
+        this._dragging = false;
+        this._slider.connect('drag-begin', () => {
+            this._dragging = true;
+        });
+        this._slider.connect('drag-end', () => {
+            this._dragging = false;
+            this._flushVolume();
+        });
         this._slider.connect('notify::value', () => {
             if (this._rendering)
                 return;
             if (this._volumeTimer)
                 GLib.source_remove(this._volumeTimer);
             const generation = this._proxy.generation;
-            this._volumeTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+            this._volumeGeneration = generation;
+            this._volumeTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => {
                 this._volumeTimer = 0;
-                if (generation === this._proxy.generation)
-                    this._proxy.command('panel_volume', Math.round(this._slider.value * 100));
+                this._sendVolumeNow();
                 return GLib.SOURCE_REMOVE;
             });
         });
@@ -96,6 +104,20 @@ export class ApricusPanelIndicator {
         });
         Main.panel.addToStatusArea(`${extension.uuid}-controls`, this._button);
         this._render();
+    }
+
+    _sendVolumeNow() {
+        if (this._volumeGeneration === this._proxy.generation)
+            this._proxy.command('panel_volume', Math.round(this._slider.value * 100));
+    }
+
+    _flushVolume() {
+        // Released: apply the final position at once instead of waiting.
+        if (!this._volumeTimer)
+            return;
+        GLib.source_remove(this._volumeTimer);
+        this._volumeTimer = 0;
+        this._sendVolumeNow();
     }
 
     _addAction(label, icon, callback) {
@@ -145,10 +167,12 @@ export class ApricusPanelIndicator {
         this._audio.label.text = status?.auto_muted ? _('Audio (automatically muted)') : _('Audio');
         this._audio.setToggleState(!status?.muted);
         this._audio.setSensitive(audio && !proxy.pending);
-        if (!this._volumeTimer)
+        // Never move the knob under the user's finger: the server value lags
+        // behind the drag and would make it jump back.
+        if (!this._volumeTimer && !this._dragging)
             this._slider.value = (status?.volume ?? 50) / 100;
-        this._slider.reactive = audio && !proxy.pending;
-        this._slider.can_focus = audio && !proxy.pending;
+        this._slider.reactive = audio;
+        this._slider.can_focus = audio;
         this._volumeIcon.icon_name = status?.muted || status?.auto_muted ?
             'audio-volume-muted-symbolic' : 'audio-volume-high-symbolic';
         this._slider.accessible_name = status?.auto_muted ? _('Volume (automatically muted)') : _('Volume');

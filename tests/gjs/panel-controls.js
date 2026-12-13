@@ -75,4 +75,31 @@ const before = paints;
 late.callback(JSON.stringify(base), null);
 transport.owner(':1.13');
 assert(paints === before && transport.unsubscribed === 3, 'Destroy ignores late callbacks');
+
+// Volume has its own channel: it never flips the menu to pending and only the
+// newest value is kept while one is in flight.
+{
+    const vt = {...transport, requests: [], events: []};
+    vt.call = function(owner, method, callback, args) {
+        this.events.push(method);
+        this.requests.push({owner, method, callback, args});
+    };
+    let vpaints = 0;
+    const vp = new ServerProxy(() => vpaints++, vt);
+    vt.owner(':1.20');
+    vt.requests.shift().callback(JSON.stringify({...base, controls_version: 2, title: 't', mode: 'MODE_VIDEO',
+        volume: 40, muted: false, auto_muted: false, can_next: false, can_interact: false}), null);
+    vp.command('panel_volume', 10);
+    assert(!vp.pending, 'Volume does not set pending');
+    assert(vt.requests.length === 1 && vt.requests[0].method === 'panel_volume', 'First volume sent');
+    vp.command('panel_volume', 20);
+    vp.command('panel_volume', 30);
+    assert(vt.requests.length === 1, 'Volume in flight is not stacked');
+    vt.requests.shift().callback(null, null);
+    assert(vt.requests.length === 1 && vt.requests[0].args.deepUnpack()[0] === 30,
+        'Only the newest queued volume is sent next');
+    vt.requests.shift().callback(null, null);
+    assert(vt.requests.length === 1 && vt.requests[0].method !== 'panel_volume',
+        'Status is re-read once the volume settles');
+}
 print('Panel model and proxy: PASS');
