@@ -921,6 +921,99 @@ def queue_actions_follow_selection_and_content():
     assert states == {"rm": True, "clear": False}, states
 
 
+class _Widget:
+    def __init__(self):
+        self.text = ""
+        self.sensitive = None
+        self.visible = None
+        self.css = set()
+
+    def set_text(self, text):
+        self.text = text
+
+    def set_sensitive(self, value):
+        self.sensitive = value
+
+    def set_visible(self, value):
+        self.visible = value
+
+    def add_css_class(self, name):
+        self.css.add(name)
+
+    def remove_css_class(self, name):
+        self.css.discard(name)
+
+
+@check
+def playlist_bar_reports_unapplied_changes_and_enables_apply():
+    obj, _ = _panel(_base_config(), ["/a", "/b"])
+    names = (
+        "playlist_status", "queue_pending_label", "queue_apply_btn",
+        "queue_group", "queue_bar", "queue_empty",
+    )
+    for name in names:
+        setattr(obj, name, _Widget())
+    obj._applied_paths = ["/a", "/b"]
+
+    obj._refresh_playlist_status(None, app.MODE_PLAYLIST)
+    assert obj.playlist_status.text == "2 videos", obj.playlist_status.text
+    assert obj.queue_pending_label.text == ""
+    assert obj.queue_apply_btn.sensitive is False  # nothing to apply
+    assert (obj.queue_group.visible, obj.queue_bar.visible, obj.queue_empty.visible) == (True, True, False)
+
+    obj.playlist_paths = ["/b", "/a"]  # reordered, not applied yet
+    obj._refresh_playlist_status(None, app.MODE_PLAYLIST)
+    assert obj.queue_pending_label.text == "Unapplied changes"
+    assert "warning" in obj.queue_pending_label.css
+    assert obj.queue_apply_btn.sensitive is True
+
+    obj._applied_paths = list(obj.playlist_paths)  # applied
+    obj._refresh_playlist_status(None, "MODE_VIDEO")  # but another source plays
+    assert obj.queue_pending_label.text == "Not playing yet"
+    assert "warning" not in obj.queue_pending_label.css
+    assert obj.queue_apply_btn.sensitive is True  # applying starts the playlist
+
+    obj.playlist_paths = ["/b"]
+    obj._applied_paths = ["/b"]
+    obj._refresh_playlist_status(None, app.MODE_PLAYLIST)
+    assert obj.playlist_status.text == "1 video"
+
+    obj.playlist_paths = []
+    obj._refresh_playlist_status(None, app.MODE_PLAYLIST)
+    assert obj.playlist_status.text == ""
+    assert obj.queue_apply_btn.sensitive is False
+    assert (obj.queue_group.visible, obj.queue_bar.visible, obj.queue_empty.visible) == (False, False, True)
+
+
+@check
+def queue_row_handle_resolves_position_and_item():
+    import gi
+
+    gi.require_version("Gtk", "4.0")
+    from gi.repository import Gtk
+
+    class _Row:
+        def __init__(self, index):
+            self.index = index
+
+        def get_index(self):
+            return self.index
+
+    class _Store:
+        def get_n_items(self):
+            return 2
+
+        def get_item(self, i):
+            return f"item{i}"
+
+    store = _Store()
+    ref = app._QueueRowRef(_Row(1), store)
+    assert ref.get_position() == 1 and ref.get_item() == "item1"
+    gone = app._QueueRowRef(_Row(-1), store)  # row no longer in the list
+    assert gone.get_position() == Gtk.INVALID_LIST_POSITION and gone.get_item() is None
+    assert app._QueueRowRef(_Row(5), store).get_item() is None
+
+
 @check
 def refresh_now_playing_drives_hero_widgets():
     """The winning _refresh_now_playing must drive badge/title/visibility
@@ -4285,3 +4378,11 @@ def test_poll_exception_survives():
 
 def test_poll_never_actuates():
     _run("poll_never_actuates")
+
+
+def test_playlist_bar_reports_unapplied_changes_and_enables_apply():
+    _run("playlist_bar_reports_unapplied_changes_and_enables_apply")
+
+
+def test_queue_row_handle_resolves_position_and_item():
+    _run("queue_row_handle_resolves_position_and_item")

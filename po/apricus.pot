@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: apricus\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 09:42+0100\n"
+"POT-Creation-Date: 2026-12-13 09:55+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,97 +17,97 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: src/apricus/gui/gtk4app.py:223 src/apricus/gui/gtk4app.py:2106
+#: src/apricus/gui/gtk4app.py:245 src/apricus/gui/gtk4app.py:2196
 msgid "Library"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:224 src/apricus/gui/gtk4app.py:501
-#: src/apricus/gui/gtk4app.py:2107
+#: src/apricus/gui/gtk4app.py:246 src/apricus/gui/gtk4app.py:523
+#: src/apricus/gui/gtk4app.py:1029 src/apricus/gui/gtk4app.py:2197
 msgid "Playlist"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:225 src/apricus/gui/gtk4app.py:2108
+#: src/apricus/gui/gtk4app.py:247 src/apricus/gui/gtk4app.py:2198
 msgid "Now Playing"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:226 src/apricus/gui/gtk4app.py:2102
-#: src/apricus/gui/gtk4app.py:2236 src/apricus/gui/gtk4app.py:2683
-#: src/apricus/gui/gtk4app.py:2687
+#: src/apricus/gui/gtk4app.py:248 src/apricus/gui/gtk4app.py:2192
+#: src/apricus/gui/gtk4app.py:2326 src/apricus/gui/gtk4app.py:2773
+#: src/apricus/gui/gtk4app.py:2777
 msgid "Streaming"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:227 src/apricus/gui/gtk4app.py:2109
-#: src/apricus/gui/gtk4app.py:3456 src/apricus/gui/gtk4app.py:3814
+#: src/apricus/gui/gtk4app.py:249 src/apricus/gui/gtk4app.py:2199
+#: src/apricus/gui/gtk4app.py:3546 src/apricus/gui/gtk4app.py:3904
 msgid "Web Page"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:228 src/apricus/gui/gtk4app.py:2110
+#: src/apricus/gui/gtk4app.py:250 src/apricus/gui/gtk4app.py:2200
 msgid "Settings"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:247
+#: src/apricus/gui/gtk4app.py:269
 msgid "Background service unreachable"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:248 src/apricus/gui/gtk4app.py:253
+#: src/apricus/gui/gtk4app.py:270 src/apricus/gui/gtk4app.py:275
 msgid "Retry"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:252
+#: src/apricus/gui/gtk4app.py:274
 msgid "Playback failed"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:316
+#: src/apricus/gui/gtk4app.py:338
 msgid "Set up the Apricus GNOME extension"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:317
+#: src/apricus/gui/gtk4app.py:339
 msgid "The extension keeps animated wallpapers behind your desktop icons."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:319
+#: src/apricus/gui/gtk4app.py:341
 msgid "Later"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:320
+#: src/apricus/gui/gtk4app.py:342
 msgid "Update extension"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:320
+#: src/apricus/gui/gtk4app.py:342
 msgid "Install extension"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:477 src/apricus/gui/gtk4app.py:489
+#: src/apricus/gui/gtk4app.py:499 src/apricus/gui/gtk4app.py:511
 msgid "Server down"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:478 src/apricus/gui/gtk4app.py:490
+#: src/apricus/gui/gtk4app.py:500 src/apricus/gui/gtk4app.py:512
 #, python-brace-format
 msgid "Ready — {mode}"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:497 src/apricus/gui/gtk4app.py:1520
+#: src/apricus/gui/gtk4app.py:519 src/apricus/gui/gtk4app.py:1610
 msgid "Nothing playing"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:499 src/apricus/gui/gtk4app.py:543
-#: src/apricus/gui/gtk4app.py:1568 src/apricus/gui/gtk4app.py:1648
+#: src/apricus/gui/gtk4app.py:521 src/apricus/gui/gtk4app.py:565
+#: src/apricus/gui/gtk4app.py:1658 src/apricus/gui/gtk4app.py:1738
 msgid "Paused"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:503 src/apricus/gui/gtk4app.py:1569
+#: src/apricus/gui/gtk4app.py:525 src/apricus/gui/gtk4app.py:1659
 msgid "Static"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:542 src/apricus/gui/gtk4app.py:1646
+#: src/apricus/gui/gtk4app.py:564 src/apricus/gui/gtk4app.py:1736
 msgid "Stopped"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:544 src/apricus/gui/gtk4app.py:1649
+#: src/apricus/gui/gtk4app.py:566 src/apricus/gui/gtk4app.py:1739
 msgid "Playback unavailable"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:576
+#: src/apricus/gui/gtk4app.py:598
 msgid ""
 "Modern live wallpaper for Linux — local videos, looping playlists, live "
 "streams and interactive web pages.\n"
@@ -115,135 +115,135 @@ msgid ""
 "center and a gapless playback engine."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:587
+#: src/apricus/gui/gtk4app.py:609
 msgid "Releases and Flatpak Bundles"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:590
+#: src/apricus/gui/gtk4app.py:612
 msgid "Contact via Email"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:591
+#: src/apricus/gui/gtk4app.py:613
 msgid "Original Hidamari Project"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:604
+#: src/apricus/gui/gtk4app.py:626
 msgid "Apricus 2.0 application icon — Fabrizio (fabx-dev)"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:611
+#: src/apricus/gui/gtk4app.py:633
 msgid "Original Upstream Project (Hidamari)"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:617
+#: src/apricus/gui/gtk4app.py:639
 msgid "Powered by Open Source"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:688
+#: src/apricus/gui/gtk4app.py:710
 msgid "Click to select. Ctrl+click or Shift+click selects more than one."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:707 src/apricus/gui/gtk4app.py:809
+#: src/apricus/gui/gtk4app.py:729 src/apricus/gui/gtk4app.py:831
 msgid "No folder chosen"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:708 src/apricus/gui/gtk4app.py:710
-#: src/apricus/gui/gtk4app.py:810
+#: src/apricus/gui/gtk4app.py:730 src/apricus/gui/gtk4app.py:732
+#: src/apricus/gui/gtk4app.py:832
 msgid "Choose the folder scanned for local videos"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:709 src/apricus/gui/gtk4app.py:3523
+#: src/apricus/gui/gtk4app.py:731 src/apricus/gui/gtk4app.py:3613
 msgid "Choose…"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:716
+#: src/apricus/gui/gtk4app.py:738
 msgid "Open the video folder in the file manager"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:724
+#: src/apricus/gui/gtk4app.py:746
 msgid "Apply selected"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:726
+#: src/apricus/gui/gtk4app.py:748
 msgid "Use the selected video as live wallpaper"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:730
+#: src/apricus/gui/gtk4app.py:752
 msgid "Add to playlist"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:731
+#: src/apricus/gui/gtk4app.py:753
 msgid "Add the selected videos to the playlist queue"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:735
+#: src/apricus/gui/gtk4app.py:757
 msgid "Add selected"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:738
+#: src/apricus/gui/gtk4app.py:760
 msgid "Add all"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:740
+#: src/apricus/gui/gtk4app.py:762
 msgid "Add every video in the library to the playlist queue"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:753
+#: src/apricus/gui/gtk4app.py:775
 msgid "Play/Pause"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:754
+#: src/apricus/gui/gtk4app.py:776
 msgid "Toggle playback"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:757
+#: src/apricus/gui/gtk4app.py:779
 msgid "Quit"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:758
+#: src/apricus/gui/gtk4app.py:780
 msgid "Close the panel. Wallpaper keeps running"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:763
+#: src/apricus/gui/gtk4app.py:785
 msgid "More library actions"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:766
+#: src/apricus/gui/gtk4app.py:788
 msgid "Refresh"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:768
+#: src/apricus/gui/gtk4app.py:790
 msgid "Rescan the source folder"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:792
+#: src/apricus/gui/gtk4app.py:814
 msgid "1 video selected"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:792
+#: src/apricus/gui/gtk4app.py:814
 msgid "{} videos selected"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:819
+#: src/apricus/gui/gtk4app.py:841
 msgid ""
 "Background service unreachable.\n"
 "Start Apricus to apply wallpapers."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:849
+#: src/apricus/gui/gtk4app.py:871
 msgid "Set for all monitors"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:850
+#: src/apricus/gui/gtk4app.py:872
 #, python-brace-format
 msgid "Set for {monitor}"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:904
+#: src/apricus/gui/gtk4app.py:926
 msgid "Apply needs a single video"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:907
+#: src/apricus/gui/gtk4app.py:929
 #, python-brace-format
 msgid ""
 "You selected {count} videos, but Apply sets one wallpaper.\n"
@@ -251,361 +251,406 @@ msgid ""
 "all in a loop."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:913 src/apricus/gui/gtk4app.py:4180
-#: src/apricus/gui/gtk4app.py:4745
+#: src/apricus/gui/gtk4app.py:935 src/apricus/gui/gtk4app.py:4270
+#: src/apricus/gui/gtk4app.py:4835
 msgid "OK"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:962
+#: src/apricus/gui/gtk4app.py:964
+#, python-brace-format
+msgid "Playlist applied — {n} videos in queue"
+msgstr ""
+
+#: src/apricus/gui/gtk4app.py:985
 msgid "Choose video folder"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1017
-msgid "Apply playlist"
+#: src/apricus/gui/gtk4app.py:1030
+msgid "Videos play one after another, without sound"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1019
-msgid "Apply current order to playback"
+#: src/apricus/gui/gtk4app.py:1038
+msgid "Queue"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1025
+#: src/apricus/gui/gtk4app.py:1040
 msgid "Shuffle"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1026
+#: src/apricus/gui/gtk4app.py:1045
 msgid "Shuffle playlist order randomly"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1028
-msgid "Remove selected"
-msgstr ""
-
-#: src/apricus/gui/gtk4app.py:1029
-msgid "Remove the selected video from the playlist"
-msgstr ""
-
-#: src/apricus/gui/gtk4app.py:1032 src/apricus/gui/gtk4app.py:1333
-#: src/apricus/gui/gtk4app.py:2327 src/apricus/gui/gtk4app.py:3587
+#: src/apricus/gui/gtk4app.py:1049 src/apricus/gui/gtk4app.py:1380
+#: src/apricus/gui/gtk4app.py:2417 src/apricus/gui/gtk4app.py:3677
 msgid "Clear"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1034
+#: src/apricus/gui/gtk4app.py:1052
 msgid "Remove all videos from the playlist"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1090
+#: src/apricus/gui/gtk4app.py:1068
+msgid "The playlist is empty"
+msgstr ""
+
+#: src/apricus/gui/gtk4app.py:1070
+msgid "Add videos from the library and you will see them here."
+msgstr ""
+
+#: src/apricus/gui/gtk4app.py:1072 src/apricus/gui/gtk4app.py:1612
+msgid "Open library"
+msgstr ""
+
+#: src/apricus/gui/gtk4app.py:1100
+msgid "Apply playlist"
+msgstr ""
+
+#: src/apricus/gui/gtk4app.py:1102
+msgid "Apply current order to playback"
+msgstr ""
+
+#: src/apricus/gui/gtk4app.py:1159
+msgid "Remove from the playlist"
+msgstr ""
+
+#: src/apricus/gui/gtk4app.py:1165
 msgid "More actions"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1315
+#: src/apricus/gui/gtk4app.py:1169
+msgid "Move up"
+msgstr ""
+
+#: src/apricus/gui/gtk4app.py:1170
+msgid "Move down"
+msgstr ""
+
+#: src/apricus/gui/gtk4app.py:1171
+msgid "Move to top"
+msgstr ""
+
+#: src/apricus/gui/gtk4app.py:1172
+msgid "Move to bottom"
+msgstr ""
+
+#: src/apricus/gui/gtk4app.py:1173
+msgid "Show in folder"
+msgstr ""
+
+#: src/apricus/gui/gtk4app.py:1345
+#, python-brace-format
+msgid "Removed {name}"
+msgstr ""
+
+#: src/apricus/gui/gtk4app.py:1362
 msgid "Undo"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1324
+#: src/apricus/gui/gtk4app.py:1371
 msgid "Clear playlist?"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1327
+#: src/apricus/gui/gtk4app.py:1374
 #, python-brace-format
 msgid ""
 "This will remove all {n} videos from the playlist. This action cannot be "
 "undone."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1332 src/apricus/gui/gtk4app.py:3331
+#: src/apricus/gui/gtk4app.py:1379 src/apricus/gui/gtk4app.py:3421
 msgid "Cancel"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1345
+#: src/apricus/gui/gtk4app.py:1392
 msgid "Playlist cleared"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1373
-msgid "Queue empty — add videos from Library"
+#: src/apricus/gui/gtk4app.py:1442
+msgid "1 video"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1375
+#: src/apricus/gui/gtk4app.py:1444
 #, python-brace-format
-msgid "{n} videos in queue (muted by design)"
+msgid "{n} videos"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1377
-#, python-brace-format
-msgid "{n} videos in queue (paused)"
+#: src/apricus/gui/gtk4app.py:1451
+msgid "Unapplied changes"
 msgstr ""
 
 #: src/apricus/gui/gtk4app.py:1454
+msgid "Not playing yet"
+msgstr ""
+
+#: src/apricus/gui/gtk4app.py:1544
 msgid "Play / Pause"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1459 src/apricus/menu.py:128
+#: src/apricus/gui/gtk4app.py:1549 src/apricus/menu.py:128
 msgid "Stop wallpaper"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1464
+#: src/apricus/gui/gtk4app.py:1554
 msgid "Mute / Unmute"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1468 src/apricus/gui/gtk4app.py:1699
-#: src/apricus/gui/gtk4app.py:1701 src/apricus/gui/gtk4app.py:1729
-#: src/apricus/gui/gtk4app.py:1730
+#: src/apricus/gui/gtk4app.py:1558 src/apricus/gui/gtk4app.py:1789
+#: src/apricus/gui/gtk4app.py:1791 src/apricus/gui/gtk4app.py:1819
+#: src/apricus/gui/gtk4app.py:1820
 msgid "Mute"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1476
+#: src/apricus/gui/gtk4app.py:1566
 msgid "Volume"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1487 src/apricus/gui/gtk4app.py:3557
+#: src/apricus/gui/gtk4app.py:1577 src/apricus/gui/gtk4app.py:3647
 msgid "Details"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1491 src/apricus/gui/gtk4app.py:1926
+#: src/apricus/gui/gtk4app.py:1581 src/apricus/gui/gtk4app.py:2016
 msgid "Resolution"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1492 src/apricus/gui/gtk4app.py:1930
+#: src/apricus/gui/gtk4app.py:1582 src/apricus/gui/gtk4app.py:2020
 msgid "Duration"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1493 src/apricus/gui/gtk4app.py:1932
+#: src/apricus/gui/gtk4app.py:1583 src/apricus/gui/gtk4app.py:2022
 msgid "Format"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1494 src/apricus/gui/gtk4app.py:1937
+#: src/apricus/gui/gtk4app.py:1584 src/apricus/gui/gtk4app.py:2027
 msgid "Folder"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1505
+#: src/apricus/gui/gtk4app.py:1595
 msgid "Open the containing folder"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1512
+#: src/apricus/gui/gtk4app.py:1602
 msgid "Up next"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1521
+#: src/apricus/gui/gtk4app.py:1611
 msgid "Choose a video from the library to start watching."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1522
-msgid "Open library"
-msgstr ""
-
-#: src/apricus/gui/gtk4app.py:1564
+#: src/apricus/gui/gtk4app.py:1654
 msgid "Playlist in loop"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1566 src/apricus/gui/gtk4app.py:1909
-#: src/apricus/gui/gtk4app.py:2103
+#: src/apricus/gui/gtk4app.py:1656 src/apricus/gui/gtk4app.py:1999
+#: src/apricus/gui/gtk4app.py:2193
 msgid "Web page"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1568 src/apricus/gui/gtk4app.py:1647
+#: src/apricus/gui/gtk4app.py:1658 src/apricus/gui/gtk4app.py:1737
 msgid "Playing"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1671
+#: src/apricus/gui/gtk4app.py:1761
 msgid "Play"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1671
+#: src/apricus/gui/gtk4app.py:1761
 msgid "Pause"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1699 src/apricus/gui/gtk4app.py:1730
+#: src/apricus/gui/gtk4app.py:1789 src/apricus/gui/gtk4app.py:1820
 msgid "Unmute"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1701 src/apricus/gui/gtk4app.py:1729
+#: src/apricus/gui/gtk4app.py:1791 src/apricus/gui/gtk4app.py:1819
 msgid "Muted"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1890
+#: src/apricus/gui/gtk4app.py:1980
 msgid "Title"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1891
+#: src/apricus/gui/gtk4app.py:1981
 msgid "Site"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1892
+#: src/apricus/gui/gtk4app.py:1982
 msgid "Link"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1893
+#: src/apricus/gui/gtk4app.py:1983
 msgid "Type"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1900 src/apricus/gui/gtk4app.py:3517
+#: src/apricus/gui/gtk4app.py:1990 src/apricus/gui/gtk4app.py:3607
 msgid "Local web page"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:1984
+#: src/apricus/gui/gtk4app.py:2074
 msgid "Live"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2078
+#: src/apricus/gui/gtk4app.py:2168
 #, python-brace-format
 msgid "n. {pos} of {total}"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2101
+#: src/apricus/gui/gtk4app.py:2191
 msgid "Single video"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2104
+#: src/apricus/gui/gtk4app.py:2194
 msgid "Playlist (muted)"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2105 src/apricus/gui/gtk4app.py:4208
+#: src/apricus/gui/gtk4app.py:2195 src/apricus/gui/gtk4app.py:4298
 msgid "Static wallpaper"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2111
+#: src/apricus/gui/gtk4app.py:2201
 msgid "Playback failed before the first frame was shown"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2237 src/apricus/gui/gtk4app.py:2684
+#: src/apricus/gui/gtk4app.py:2327 src/apricus/gui/gtk4app.py:2774
 msgid "Paste a link to stream it as wallpaper"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2244
+#: src/apricus/gui/gtk4app.py:2334
 msgid "https://… — YouTube, Twitch, live, direct video"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2252 src/apricus/gui/gtk4app.py:2344
-#: src/apricus/gui/gtk4app.py:3472
+#: src/apricus/gui/gtk4app.py:2342 src/apricus/gui/gtk4app.py:2434
+#: src/apricus/gui/gtk4app.py:3562
 msgid "Paste from clipboard"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2264 src/apricus/gui/gtk4app.py:3479
+#: src/apricus/gui/gtk4app.py:2354 src/apricus/gui/gtk4app.py:3569
 msgid "Detected"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2265 src/apricus/gui/gtk4app.py:2659
-#: src/apricus/gui/gtk4app.py:3480
+#: src/apricus/gui/gtk4app.py:2355 src/apricus/gui/gtk4app.py:2749
+#: src/apricus/gui/gtk4app.py:3570
 msgid "Paste a link to detect its type"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2274
+#: src/apricus/gui/gtk4app.py:2364
 msgid "Try 10s"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2275
+#: src/apricus/gui/gtk4app.py:2365
 msgid "Preview for 10 seconds, then pause"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2278 src/apricus/gui/gtk4app.py:3295
-#: src/apricus/gui/gtk4app.py:3493
+#: src/apricus/gui/gtk4app.py:2368 src/apricus/gui/gtk4app.py:3385
+#: src/apricus/gui/gtk4app.py:3583
 msgid "Apply"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2285
+#: src/apricus/gui/gtk4app.py:2375
 msgid "Video quality"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2288
+#: src/apricus/gui/gtk4app.py:2378
 msgid ""
 "The last two YouTube videos are saved automatically, at each quality used. "
 "Live streams are not saved."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2292
+#: src/apricus/gui/gtk4app.py:2382
 msgid "Preferred quality"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2294
+#: src/apricus/gui/gtk4app.py:2384
 msgid "Used the next time you click Apply. Availability depends on the video."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2299
+#: src/apricus/gui/gtk4app.py:2389
 msgid "Automatic (recommended)"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2300
+#: src/apricus/gui/gtk4app.py:2390
 msgid "720p — lower data usage"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2301
+#: src/apricus/gui/gtk4app.py:2391
 msgid "1080p — Full HD"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2302
+#: src/apricus/gui/gtk4app.py:2392
 msgid "Highest available — more data usage"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2313 src/apricus/gui/gtk4app.py:2388
+#: src/apricus/gui/gtk4app.py:2403 src/apricus/gui/gtk4app.py:2478
 msgid "Quality in use"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2314 src/apricus/gui/gtk4app.py:2411
+#: src/apricus/gui/gtk4app.py:2404 src/apricus/gui/gtk4app.py:2501
 msgid "No active stream"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2319
+#: src/apricus/gui/gtk4app.py:2409
 msgid "Saved sources"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2326 src/apricus/gui/gtk4app.py:3586
+#: src/apricus/gui/gtk4app.py:2416 src/apricus/gui/gtk4app.py:3676
 msgid "Recent"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2340
+#: src/apricus/gui/gtk4app.py:2430
 msgid "No saved sources yet"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2342
+#: src/apricus/gui/gtk4app.py:2432
 msgid ""
 "Paste a YouTube, Twitch or direct video link above. You will find it here."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2404
+#: src/apricus/gui/gtk4app.py:2494
 msgid "Preparing video…"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2427 src/apricus/gui/gtk4app.py:2446
+#: src/apricus/gui/gtk4app.py:2517 src/apricus/gui/gtk4app.py:2536
 msgid "Quality not available yet"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2464
+#: src/apricus/gui/gtk4app.py:2554
 msgid "From local cache"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2466
+#: src/apricus/gui/gtk4app.py:2556
 msgid "Streaming with cache"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2745
+#: src/apricus/gui/gtk4app.py:2835
 msgid "LIVE"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2757 src/apricus/gui/gtk4app.py:3633
+#: src/apricus/gui/gtk4app.py:2847 src/apricus/gui/gtk4app.py:3723
 msgid "Remove from saved"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2757 src/apricus/gui/gtk4app.py:3633
+#: src/apricus/gui/gtk4app.py:2847 src/apricus/gui/gtk4app.py:3723
 msgid "Save"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2764
+#: src/apricus/gui/gtk4app.py:2854
 msgid "Apply this source now"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:2771
+#: src/apricus/gui/gtk4app.py:2861
 msgid "Remove from saved (kept in recent)"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3003
+#: src/apricus/gui/gtk4app.py:3093
 msgid "Stream history cleared"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3011 src/apricus/gui/gtk4app.py:3303
-#: src/apricus/gui/gtk4app.py:4085
+#: src/apricus/gui/gtk4app.py:3101 src/apricus/gui/gtk4app.py:3393
+#: src/apricus/gui/gtk4app.py:4175
 msgid "Not a valid http(s) URL."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3028 src/apricus/gui/gtk4app.py:3353
+#: src/apricus/gui/gtk4app.py:3118 src/apricus/gui/gtk4app.py:3443
 #, python-brace-format
 msgid ""
 "Failed to stream {url}.\n"
@@ -613,219 +658,219 @@ msgid ""
 "{error}"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3041
+#: src/apricus/gui/gtk4app.py:3131
 msgid "Previewing for 10 seconds"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3042
+#: src/apricus/gui/gtk4app.py:3132
 msgid "Stop now"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3057
+#: src/apricus/gui/gtk4app.py:3147
 msgid "Preview finished — Apply to keep watching"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3295
+#: src/apricus/gui/gtk4app.py:3385
 msgid "Checking…"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3323
+#: src/apricus/gui/gtk4app.py:3413
 msgid "Playlist links aren't supported"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3326
+#: src/apricus/gui/gtk4app.py:3416
 msgid ""
 "That link points to a playlist or channel. Apricus plays single videos — use "
 "the video's own link."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3332
+#: src/apricus/gui/gtk4app.py:3422
 msgid "Use video anyway"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3390
+#: src/apricus/gui/gtk4app.py:3480
 msgid "Live weather map"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3391
+#: src/apricus/gui/gtk4app.py:3481
 msgid "Live earth data"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3392
+#: src/apricus/gui/gtk4app.py:3482
 msgid "Live cyber attacks"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3393
+#: src/apricus/gui/gtk4app.py:3483
 msgid "Live market dashboard"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3394
+#: src/apricus/gui/gtk4app.py:3484
 msgid "Live lightning map"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3395
+#: src/apricus/gui/gtk4app.py:3485
 msgid "Interactive silk art"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3457
+#: src/apricus/gui/gtk4app.py:3547
 msgid "Display a website or HTML file as wallpaper"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3489 src/apricus/gui/gtk4app.py:3648
+#: src/apricus/gui/gtk4app.py:3579 src/apricus/gui/gtk4app.py:3738
 msgid "Open in browser"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3490
+#: src/apricus/gui/gtk4app.py:3580
 msgid "Open the entered address in the browser"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3501
+#: src/apricus/gui/gtk4app.py:3591
 msgid "Interact with webpage"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3502
+#: src/apricus/gui/gtk4app.py:3592
 msgid "Checking webpage interaction…"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3504
+#: src/apricus/gui/gtk4app.py:3594
 msgid "Interact"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3508
+#: src/apricus/gui/gtk4app.py:3598
 msgid "Interact with the currently applied webpage without reloading it"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3519 src/apricus/gui/gtk4app.py:3972
+#: src/apricus/gui/gtk4app.py:3609 src/apricus/gui/gtk4app.py:4062
 msgid "No page chosen"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3520 src/apricus/gui/gtk4app.py:3973
+#: src/apricus/gui/gtk4app.py:3610 src/apricus/gui/gtk4app.py:4063
 msgid "Choose an HTML web page on this PC"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3524
+#: src/apricus/gui/gtk4app.py:3614
 msgid "Choose local HTML web page"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3530
+#: src/apricus/gui/gtk4app.py:3620
 msgid "Show the file in the file manager"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3540
+#: src/apricus/gui/gtk4app.py:3630
 msgid "Inspiration"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3541
+#: src/apricus/gui/gtk4app.py:3631
 msgid "Pick one to load its address, then press Apply."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3573
+#: src/apricus/gui/gtk4app.py:3663
 msgid "Copy link"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3579
+#: src/apricus/gui/gtk4app.py:3669
 msgid "Saved pages"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3599
+#: src/apricus/gui/gtk4app.py:3689
 msgid "No saved pages yet"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3600
+#: src/apricus/gui/gtk4app.py:3690
 msgid "Apply a link or file above. You will find it here."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3641
+#: src/apricus/gui/gtk4app.py:3731
 msgid "Apply this file now"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3655
+#: src/apricus/gui/gtk4app.py:3745
 msgid "Remove from recent (kept in saved)"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3730
+#: src/apricus/gui/gtk4app.py:3820
 msgid "Web history cleared"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3818
+#: src/apricus/gui/gtk4app.py:3908
 msgid "Type an address above to load a preview"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3824
+#: src/apricus/gui/gtk4app.py:3914
 msgid "Example loaded"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3893
+#: src/apricus/gui/gtk4app.py:3983
 msgid "Apply a webpage wallpaper to interact with it."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3895
+#: src/apricus/gui/gtk4app.py:3985
 msgid "Resume the wallpaper before interacting with it."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3897
+#: src/apricus/gui/gtk4app.py:3987
 msgid "The webpage wallpaper is not ready yet."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3899
+#: src/apricus/gui/gtk4app.py:3989
 msgid "Webpage interaction requires the updated GNOME integration."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3902
+#: src/apricus/gui/gtk4app.py:3992
 msgid ""
 "The webpage was hidden for safety. Apply the webpage again to restore it."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3905
+#: src/apricus/gui/gtk4app.py:3995
 msgid "Interaction could not be restored safely. The webpage may be hidden."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3909 src/apricus/gui/gtk4app.py:3937
+#: src/apricus/gui/gtk4app.py:3999 src/apricus/gui/gtk4app.py:4027
 msgid "Preparing webpage interaction…"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3911
+#: src/apricus/gui/gtk4app.py:4001
 msgid ""
 "Use Done — Return to desktop or the shortcut shown on that control to finish."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3913
+#: src/apricus/gui/gtk4app.py:4003
 msgid "Returning the webpage to the desktop…"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3919
+#: src/apricus/gui/gtk4app.py:4009
 msgid "Ready to interact with the applied webpage."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3922
+#: src/apricus/gui/gtk4app.py:4012
 msgid ""
 "Webpage interaction could not be completed. Check GNOME integration and the "
 "exit shortcut."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:3956
+#: src/apricus/gui/gtk4app.py:4046
 msgid "Link copied"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4008
+#: src/apricus/gui/gtk4app.py:4098
 #, python-brace-format
 msgid "Local web page — {size}"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4014
+#: src/apricus/gui/gtk4app.py:4104
 #, python-brace-format
 msgid "Remote — {domain}"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4022
+#: src/apricus/gui/gtk4app.py:4112
 msgid "Current wallpaper"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4022
+#: src/apricus/gui/gtk4app.py:4112
 msgid "Not applied"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4109
+#: src/apricus/gui/gtk4app.py:4199
 #, python-brace-format
 msgid ""
 "Failed to access {url}.\n"
@@ -833,307 +878,307 @@ msgid ""
 "{error}"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4151
+#: src/apricus/gui/gtk4app.py:4241
 msgid "Choose a local HTML web page"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4179
+#: src/apricus/gui/gtk4app.py:4269
 msgid "Error"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4205
+#: src/apricus/gui/gtk4app.py:4295
 msgid "Behaviour"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4209
+#: src/apricus/gui/gtk4app.py:4299
 msgid "Keep the last video frame as wallpaper"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4214
+#: src/apricus/gui/gtk4app.py:4304
 msgid "Only on GNOME"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4219
+#: src/apricus/gui/gtk4app.py:4309
 msgid "Pause when maximized"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4220
+#: src/apricus/gui/gtk4app.py:4310
 msgid "Pause playback when a window is maximized"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4231
+#: src/apricus/gui/gtk4app.py:4321
 msgid "Mute when maximized"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4232
+#: src/apricus/gui/gtk4app.py:4322
 msgid "Mute audio when a window is maximized"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4244
+#: src/apricus/gui/gtk4app.py:4334
 msgid "GNOME extension"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4247
+#: src/apricus/gui/gtk4app.py:4337
 msgid ""
 "Keeps the wallpaper behind desktop icons and adds Apricus controls to the "
 "top bar."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4251
+#: src/apricus/gui/gtk4app.py:4341
 msgid "Keep icons above video"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4256
+#: src/apricus/gui/gtk4app.py:4346
 msgid "Check again"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4266 src/apricus/gui/gtk4app.py:4472
+#: src/apricus/gui/gtk4app.py:4356 src/apricus/gui/gtk4app.py:4562
 msgid "1. Open a terminal and run this command"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4268
+#: src/apricus/gui/gtk4app.py:4358
 msgid "Copy"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4274 src/apricus/gui/gtk4app.py:4464
+#: src/apricus/gui/gtk4app.py:4364 src/apricus/gui/gtk4app.py:4554
 msgid "2. Log out and back in"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4276 src/apricus/gui/gtk4app.py:4465
+#: src/apricus/gui/gtk4app.py:4366 src/apricus/gui/gtk4app.py:4555
 msgid "Apricus detects the extension and turns it on by itself."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4302
+#: src/apricus/gui/gtk4app.py:4392
 msgid "Startup"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4305
+#: src/apricus/gui/gtk4app.py:4395
 msgid "Start wallpaper at login"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4306
+#: src/apricus/gui/gtk4app.py:4396
 msgid "Start only the wallpaper service at login"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4313
+#: src/apricus/gui/gtk4app.py:4403
 msgid "System"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4315
+#: src/apricus/gui/gtk4app.py:4405
 msgid "Open configuration"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4317 src/apricus/gui/gtk4app.py:4338
+#: src/apricus/gui/gtk4app.py:4407 src/apricus/gui/gtk4app.py:4428
 msgid "Open"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4323 src/apricus/gui/gtk4app.py:4736
+#: src/apricus/gui/gtk4app.py:4413 src/apricus/gui/gtk4app.py:4826
 msgid "How to select videos"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4324
+#: src/apricus/gui/gtk4app.py:4414
 msgid "Selection shortcuts for the library"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4325
+#: src/apricus/gui/gtk4app.py:4415
 msgid "Show"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4332
+#: src/apricus/gui/gtk4app.py:4422
 msgid "Info"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4334
+#: src/apricus/gui/gtk4app.py:4424
 msgid "About Apricus"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4336
+#: src/apricus/gui/gtk4app.py:4426
 #, python-brace-format
 msgid "Version {version} · GPL-3.0-or-later"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4393
+#: src/apricus/gui/gtk4app.py:4483
 msgid "Active — icons stay above the video"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4396
+#: src/apricus/gui/gtk4app.py:4486
 msgid "Loaded — integration is not operational"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4399
+#: src/apricus/gui/gtk4app.py:4489
 msgid "Installed but turned off"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4401
+#: src/apricus/gui/gtk4app.py:4491
 msgid "Installed but disabled — turn on to keep icons above video"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4404
+#: src/apricus/gui/gtk4app.py:4494
 msgid "Enabled — log out and back in to activate it"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4407
+#: src/apricus/gui/gtk4app.py:4497
 msgid "Installed — log out and back in so GNOME finds it"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4411
+#: src/apricus/gui/gtk4app.py:4501
 msgid "Not installed — follow the two steps below"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4413
+#: src/apricus/gui/gtk4app.py:4503
 msgid "Not installed — native packages include it; see README"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4416
+#: src/apricus/gui/gtk4app.py:4506
 #, python-brace-format
 msgid "Unsupported GNOME {shell} (supports {supported})"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4420
+#: src/apricus/gui/gtk4app.py:4510
 msgid "Failed to load — check the journal for errors"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4424
+#: src/apricus/gui/gtk4app.py:4514
 msgid "Active"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4426
+#: src/apricus/gui/gtk4app.py:4516
 msgid "Enabled"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4426
+#: src/apricus/gui/gtk4app.py:4516
 msgid "Disabled"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4428
+#: src/apricus/gui/gtk4app.py:4518
 #, python-brace-format
 msgid "Verification expired — last result: {status}"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4430
+#: src/apricus/gui/gtk4app.py:4520
 msgid "Not detected — if it is not installed yet, follow the steps below"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4432
+#: src/apricus/gui/gtk4app.py:4522
 msgid "Status unavailable"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4435
+#: src/apricus/gui/gtk4app.py:4525
 #, python-brace-format
 msgid "Wallpaper windows adopted: {count}"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4440
+#: src/apricus/gui/gtk4app.py:4530
 #, python-brace-format
 msgid "Last host check: {time}"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4478
+#: src/apricus/gui/gtk4app.py:4568
 msgid "Reinstall: open a terminal and run this command"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4483
+#: src/apricus/gui/gtk4app.py:4573
 msgid "Check: open a terminal and run this command"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4485
+#: src/apricus/gui/gtk4app.py:4575
 msgid "Turn it on: open a terminal and run this command"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4489
+#: src/apricus/gui/gtk4app.py:4579
 msgid "Log out and back in"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4490
+#: src/apricus/gui/gtk4app.py:4580
 msgid "The extension is installed; GNOME loads it at your next login."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4507
+#: src/apricus/gui/gtk4app.py:4597
 #, python-brace-format
 msgid "Could not prepare the installation files ({err})"
 msgstr ""
 
 #. noqa: BLE001 - clipboard best effort
-#: src/apricus/gui/gtk4app.py:4556
+#: src/apricus/gui/gtk4app.py:4646
 #, python-brace-format
 msgid "Could not copy ({err})"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4558
+#: src/apricus/gui/gtk4app.py:4648
 msgid "Command copied"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4564
+#: src/apricus/gui/gtk4app.py:4654
 msgid "Status updated"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4594
+#: src/apricus/gui/gtk4app.py:4684
 #, python-brace-format
 msgid ""
 "Could not switch automatically; run on the host: gnome-extensions {action} "
 "{uuid}"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4598
+#: src/apricus/gui/gtk4app.py:4688
 msgid "Integration disabled — using basic stacking"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4619
+#: src/apricus/gui/gtk4app.py:4709
 msgid "Wallpaper service starts at login"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4621
+#: src/apricus/gui/gtk4app.py:4711
 msgid "Starts only the wallpaper service at login"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4634 src/apricus/gui/gtk4app.py:4645
+#: src/apricus/gui/gtk4app.py:4724 src/apricus/gui/gtk4app.py:4735
 msgid "Could not change the startup setting."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4648
+#: src/apricus/gui/gtk4app.py:4738
 msgid "Startup enabled"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4648
+#: src/apricus/gui/gtk4app.py:4738
 msgid "Startup disabled"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4678
+#: src/apricus/gui/gtk4app.py:4768
 msgid "Requires GNOME on Wayland"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4680
+#: src/apricus/gui/gtk4app.py:4770
 msgid "Window policies are not available in Snap on Wayland"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4683
+#: src/apricus/gui/gtk4app.py:4773
 msgid "Window-state access has not been verified in Flatpak"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4686
+#: src/apricus/gui/gtk4app.py:4776
 msgid "Requires the Apricus GNOME extension on Wayland"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4722
+#: src/apricus/gui/gtk4app.py:4812
 msgid "No video playing — static wallpaper will apply to the next video"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4724
+#: src/apricus/gui/gtk4app.py:4814
 msgid "Preparing static wallpaper…"
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4732
+#: src/apricus/gui/gtk4app.py:4822
 msgid "Could not open the configuration file."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4739
+#: src/apricus/gui/gtk4app.py:4829
 msgid ""
 "Click to select a video.\n"
 "Ctrl+click or Shift+click selects more than one.\n"
 "Apply lets you choose the monitor."
 msgstr ""
 
-#: src/apricus/gui/gtk4app.py:4991
+#: src/apricus/gui/gtk4app.py:5081
 msgid "Could not change wallpaper playback."
 msgstr ""
 
