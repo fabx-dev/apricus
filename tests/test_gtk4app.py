@@ -2520,7 +2520,7 @@ def now_playing_queue_rows_not_rebuilt_when_unchanged():
     obj, _ = _panel(_base_config(), [])
     obj.np_queue_group = _Group()
     obj.np_queue_box = _Box()
-    obj.playlist_paths = ["/v/a.mp4", "/v/b.mp4"]
+    obj.config["playlist"] = {"Default": ["/v/a.mp4", "/v/b.mp4"]}
     obj._np_queue_shown = None
     obj._refresh_np_queue("MODE_PLAYLIST")
     first_children = list(obj.np_queue_box.children)
@@ -2531,9 +2531,14 @@ def now_playing_queue_rows_not_rebuilt_when_unchanged():
     assert obj.np_queue_box.removed == 0
     assert list(obj.np_queue_box.children) == first_children
     # Changed queue: rebuilt.
-    obj.playlist_paths = ["/v/b.mp4", "/v/a.mp4"]
+    obj.config["playlist"] = {"Default": ["/v/b.mp4", "/v/a.mp4", "/v/c.mp4"]}
     obj._refresh_np_queue("MODE_PLAYLIST")
     assert obj.np_queue_box.removed > 0
+    # Up next lists what follows the current video (wrapping), not the head.
+    obj.config["playlist_position"] = {"Default": 2}
+    obj._refresh_np_queue("MODE_PLAYLIST")
+    titles = [row.get_title() for row in obj.np_queue_box.children]
+    assert titles == ["b.mp4", "a.mp4"], titles
 
 
 @check
@@ -3122,7 +3127,11 @@ class _NPText:
 class _NPScale:
     def __init__(self):
         self.sensitive = None
+        self.visible = None
         self._value = 50.0
+
+    def set_visible(self, value):
+        self.visible = value
 
     def set_sensitive(self, value):
         self.sensitive = value

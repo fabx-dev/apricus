@@ -1700,6 +1700,7 @@ class ControlPanel(Adw.Application):
         self.np_volume.connect("value-changed", self.on_volume_changed)
         vol_icon = Gtk.Image.new_from_icon_name("audio-volume-high-symbolic")
         vol_icon.set_valign(Gtk.Align.CENTER)
+        self.np_vol_icon = vol_icon
         transport.append(vol_icon)
         transport.append(self.np_volume)
         vol_spacer = Gtk.Box()
@@ -1733,7 +1734,9 @@ class ControlPanel(Adw.Application):
         content.append(self.np_details)
         self.np_queue_group = Adw.PreferencesGroup()
         self.np_queue_group.set_title(_("Up next"))
-        self.np_queue_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.np_queue_box = Gtk.ListBox()
+        self.np_queue_box.add_css_class("boxed-list")
+        self.np_queue_box.set_selection_mode(Gtk.SelectionMode.NONE)
         self.np_queue_group.add(self.np_queue_box)
         content.append(self.np_queue_group)
         self.np_content = content
@@ -1744,6 +1747,7 @@ class ControlPanel(Adw.Application):
         self.np_empty.set_description(_("Choose a video from the library to start watching."))
         open_lib_btn = Gtk.Button(label=_("Open library"))
         open_lib_btn.add_css_class("suggested-action")
+        open_lib_btn.set_halign(Gtk.Align.CENTER)
         open_lib_btn.connect("clicked", lambda *_: self._select_section("library"))
         self.np_empty.add_css_class("compact")
         box.append(self.np_empty)
@@ -1897,6 +1901,12 @@ class ControlPanel(Adw.Application):
             server is not None and not busy and (mode != MODE_WEBPAGE or stopped)
         )
         is_playlist = mode == MODE_PLAYLIST
+        # Playlists play without sound and web pages have no volume: hide the
+        # audio controls instead of showing them disabled.
+        has_sound_controls = mode in (MODE_VIDEO, MODE_STREAM)
+        for widget in (self.np_volume, self.np_mute_btn, getattr(self, "np_vol_icon", None)):
+            if widget is not None:
+                widget.set_visible(has_sound_controls)
         self.np_volume.set_sensitive(not is_playlist)
         self.np_mute_btn.set_sensitive(not is_playlist)
         if current != self._np_current_path:
@@ -2276,15 +2286,22 @@ class ControlPanel(Adw.Application):
         box = getattr(self, "np_queue_box", None)
         if group is None or box is None:
             return
-        queue = list(getattr(self, "playlist_paths", None) or [])
-        show = mode == MODE_PLAYLIST and bool(queue)
+        persisted = (self.config.get("playlist") or {}).get("Default", [])
+        queue = list(persisted or getattr(self, "playlist_paths", None) or [])
+        show = mode == MODE_PLAYLIST and len(queue) > 1
         group.set_visible(show)
         if not show:
             self._np_queue_shown = None
             return
+        current = self._playlist_current_path(queue, self.config.get("playlist_position"))
+        start = queue.index(current) if current in queue else 0
+        upcoming = [
+            ((start + step) % len(queue), queue[(start + step) % len(queue)])
+            for step in range(1, min(3, len(queue) - 1) + 1)
+        ]
         # Rebuilding the rows destroys/recreates thumbnails (visible flash
         # on every refresh, e.g. play/pause): skip when nothing changed.
-        signature = (mode, tuple(queue[:3]))
+        signature = (mode, tuple(upcoming), len(queue))
         if signature == getattr(self, "_np_queue_shown", None):
             return
         self._np_queue_shown = signature
@@ -2295,14 +2312,23 @@ class ControlPanel(Adw.Application):
             box.remove(child)
         from apricus.gui.gtk4lib import VideoItem, load_texture_async
 
-        for pos, path in enumerate(queue[:3]):
+        for index, path in upcoming:
             row = Adw.ActionRow()
             row.set_title(self._plain(os.path.basename(path)))
-            row.set_subtitle(_("n. {pos} of {total}").format(pos=pos + 1, total=len(queue)))
+            row.set_subtitle(_("n. {pos} of {total}").format(pos=index + 1, total=len(queue)))
             thumb = Gtk.Picture()
             thumb.set_size_request(96, 54)
             thumb.set_can_shrink(True)
-            row.add_prefix(thumb)
+            thumb.set_content_fit(Gtk.ContentFit.COVER)
+            thumb_clamp = Adw.Clamp()
+            thumb_clamp.set_maximum_size(96)
+            thumb_clamp.set_tightening_threshold(96)
+            thumb_clamp.set_child(thumb)
+            frame = Gtk.Frame()
+            frame.set_child(thumb_clamp)
+            frame.set_valign(Gtk.Align.CENTER)
+            frame.set_overflow(Gtk.Overflow.HIDDEN)
+            row.add_prefix(frame)
             box.append(row)
             video = self._find_queue_item(path) or VideoItem(path)
 
