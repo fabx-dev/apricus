@@ -49,6 +49,17 @@ Button.instances = [];
 const PanelMenu = {Button};
 const PopupMenu = {PopupMenuItem: Item, PopupImageMenuItem: Item, PopupSwitchMenuItem: Item,
     PopupBaseMenuItem: Item, PopupSeparatorMenuItem: class {},
+    PopupSubMenuMenuItem: class {
+        constructor(label) {
+            this.label = label; this.visible = true; this.sensitive = true;
+            this.menu = {
+                items: [],
+                addAction(text, action) { this.items.push({label: text, activate: action}); },
+                removeAll() { this.items = []; },
+            };
+        }
+        setSensitive(value) { this.sensitive = value; }
+    },
     PopupMenuSection: class {
         constructor() { this.actor = {visible: true}; this.rows = []; }
         addMenuItem(item) { this.rows.push(item); }
@@ -205,6 +216,49 @@ assert(panel._onPanelEvent(wheel) === true && sent[1] === 50, 'Successive wheel 
 proxy.status = {...proxy.status, has_audio: false};
 assert(panel._onPanelEvent(wheel) === false, 'No volume gesture without audio');
 print('Panel gestures and card: PASS');
+
+// Recent sources and temporary pause.
+proxy.command = (method, value) => proxy.commands.push([method, value]);
+proxy.commands.length = 0;
+proxy.status = {...status, controls_version: 2, title: 'V', mode: 'MODE_VIDEO', volume: 40, muted: false,
+    auto_muted: false, can_next: false, can_interact: false, has_audio: true,
+    recents: [{id: 7, kind: 'web', title: 'Clock'}, {id: 9, kind: 'video', title: 'Beach.mp4'}]};
+proxy.changed();
+assert(panel._recentMenu.visible && panel._recentMenu.menu.items.length === 2, 'Recent submenu lists the entries');
+panel._recentMenu.menu.items[1].activate();
+assert(JSON.stringify(proxy.commands.pop()) === '["panel_play_recent",9]', 'Recent entry sends only its id');
+assert(panel._pauseMenu.visible && panel._pauseMenu.menu.items.length === 4, 'Pause-for submenu has four choices');
+panel._pauseMenu.menu.items[3].activate();
+assert(JSON.stringify(proxy.commands.pop()) === '["panel_pause_for",-1]', 'Until tomorrow sends -1');
+proxy.status = {...proxy.status, recents: []};
+proxy.changed();
+assert(!panel._recentMenu.visible, 'No recents hides the submenu');
+proxy.status = {...status, state: 'paused', desired: 'paused', controls_version: 2, title: 'V', mode: 'MODE_VIDEO',
+    volume: 40, muted: false, auto_muted: false, can_next: false, can_interact: false, has_audio: true,
+    paused_until: Math.floor(Date.now() / 1000) + 1800};
+proxy.changed();
+assert(panel._status.text.startsWith('Paused until '), 'Timed pause shows its end time');
+proxy.status = {...status, recents: [{id: 1, kind: 'web', title: 'x'}]};
+proxy.changed();
+assert(!panel._recentMenu.visible && !panel._pauseMenu.visible, 'Old server hides the new menus');
+// Previous, shuffle and reload page.
+proxy.commands.length = 0;
+proxy.status = {...status, controls_version: 2, title: 'List', mode: 'MODE_PLAYLIST', volume: 40, muted: false,
+    auto_muted: false, can_next: true, can_prev: true, shuffle: true, can_interact: false, can_reload: false};
+proxy.changed();
+assert(panel._prev.visible && panel._shuffle.visible && panel._next.visible, 'Playlist shows previous, shuffle and next');
+panel._prev.click();
+assert(proxy.commands.pop()[0] === 'panel_prev', 'Previous sends panel_prev');
+assert(!panel._reload.visible, 'No reload outside web pages');
+proxy.status = {...proxy.status, can_prev: false};
+proxy.changed();
+assert(panel._prev.reactive === false, 'Previous disabled with a single item');
+proxy.status = {...status, controls_version: 2, title: 'Web', mode: 'MODE_WEBPAGE', volume: 40, muted: false,
+    auto_muted: false, can_next: false, can_prev: false, shuffle: false, can_interact: true, can_reload: true};
+proxy.changed();
+assert(panel._reload.visible && !panel._prev.visible && !panel._shuffle.visible, 'Web page shows reload only');
+print('Playlist and web extras: PASS');
+print('Recent and timed pause: PASS');
 
 panel.destroy();
 assert(proxy.destroyed && panel._button.destroyed && !panel._button.menu.callback, 'Menu lifecycle cleanup');

@@ -268,6 +268,7 @@ class WebPlayer(BasePlayer):
         <method name='reload_config'/>
         <method name='pause_playback'/>
         <method name='start_playback'/>
+        <method name='reload_page'/>
         <method name='web_interaction_prepare'>
             <arg type='s' name='token' direction='in'/>
             <arg type='u' name='pid' direction='in'/>
@@ -585,6 +586,13 @@ class WebPlayer(BasePlayer):
     def reload_config(self, dbus_context=None):
         _authorize("player.reload_config", dbus_context)
         self.config = ConfigUtil().load()
+
+    def reload_page(self, dbus_context=None):
+        """Reload the page in every wallpaper window (panel \"Reload page\")."""
+        _authorize("player.reload_page", dbus_context)
+        for window in list(self.windows.values()):
+            if window is not None:
+                window.reload()
 
 
 def main(ready=None, initially_paused=False):

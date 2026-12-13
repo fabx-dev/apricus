@@ -21,6 +21,57 @@ from apricus.commons import (
 )
 
 _THUMB_CACHE_SECONDS = 5
+_RECENT_CACHE_SECONDS = 5
+PAUSE_CHOICES = (30, 60, 120, -1)  # minutes; -1 = until tomorrow morning
+
+
+def recent_entries(config):
+    """Sources the panel may offer again: [(id, kind, source, title)].
+
+    The id is a stable positive 31-bit integer derived from the source, so the
+    Shell only ever names an entry the server itself listed (it never sends a
+    path or an address).
+    """
+    import hashlib
+
+    from apricus.commons import (
+        CONFIG_KEY_STREAM_HISTORY,
+        CONFIG_KEY_WEB_HISTORY,
+        resolve_video_dir,
+    )
+    from apricus.utils import ConfigUtil, get_video_paths
+
+    def ident(kind, source):
+        digest = hashlib.sha256(f"{kind}\0{source}".encode()).digest()
+        return int.from_bytes(digest[:4], "big") & 0x7FFFFFFF
+
+    def label(entry, fallback):
+        text = entry.get("title") or entry.get("site") or fallback
+        return "".join(c for c in str(text) if c.isprintable())[:160]
+
+    online = []
+    for entry in ConfigUtil._sanitize_stream_entries(config.get(CONFIG_KEY_STREAM_HISTORY) or []):
+        online.append(
+            (entry.get("last_used", 0), "stream", entry["url"], label(entry, entry["url"]))
+        )
+    for entry in ConfigUtil._sanitize_web_entries(config.get(CONFIG_KEY_WEB_HISTORY)):
+        online.append((entry.get("last_used", 0), "web", entry["url"], label(entry, entry["url"])))
+    online.sort(key=lambda item: item[0], reverse=True)
+    items = [(ident(k, s), k, s, t) for _used, k, s, t in online[:5]]
+    try:
+        videos = get_video_paths(resolve_video_dir(config))
+    except Exception:  # noqa: BLE001 - a bad folder must never break the status
+        videos = []
+    dated = []
+    for path in videos:
+        try:
+            dated.append((os.path.getmtime(path), path))
+        except OSError:
+            continue
+    dated.sort(reverse=True)
+    for _mtime, path in dated[:4]:
+        items.append((ident("video", path), "video", path, os.path.basename(path)[:160]))
+    return items
 
 
 def cached_thumbnail(path):
@@ -63,6 +114,8 @@ class BridgePanel:
             "resume_playback",
             "show_gui",
             "panel_next",
+            "panel_prev",
+            "panel_reload_page",
             "web_interact",
         }
     )
@@ -84,6 +137,20 @@ class BridgePanel:
                 raise ValueError("invalid mute value")
             self.server.panel_mute(bool(value))
             return True
+        if name == "panel_shuffle":
+            if value not in (0, 1):
+                raise ValueError("invalid shuffle value")
+            self.server.panel_shuffle(bool(value))
+            return True
+        if name == "panel_pause_for":
+            if type(value) is not int or value not in PAUSE_CHOICES:
+                raise ValueError("invalid pause length")
+            self.server.panel_pause_for(value)
+            return True
+        if name == "panel_play_recent":
+            if type(value) is not int or not 0 < value <= 0x7FFFFFFF:
+                raise ValueError("invalid recent id")
+            return self.server.panel_play_recent(value) is not False
         if name not in self.PLAIN:
             raise ValueError("unknown panel command")
         # panel_next / web_interact report whether they did anything; the
@@ -112,6 +179,7 @@ class PanelStatus:
         self._media_checked = -10
         self._media_config = {}
         self._thumbs = {}
+        self._recents = (-10, [])
         self._publish()
 
     def _thumb(self, path):
@@ -124,6 +192,19 @@ class PanelStatus:
         found = cached_thumbnail(path)
         self._thumbs[path] = (now, found)
         return found
+
+    def _recent_list(self, config):
+        now = self.clock()
+        checked, cached = self._recents
+        if now - checked >= _RECENT_CACHE_SECONDS:
+            try:
+                from apricus.utils import ConfigUtil
+
+                cached = recent_entries(ConfigUtil().load() or config)
+            except Exception:  # noqa: BLE001 - never break the status for a menu extra
+                cached = []
+            self._recents = (now, cached)
+        return cached
 
     def _publish(self):
         policy = self.server.engine_snapshot
@@ -185,6 +266,13 @@ class PanelStatus:
             "can_next": mode == MODE_PLAYLIST
             and any(isinstance(q, list) and q for q in (config.get("playlist") or {}).values())
             and policy["desired"] == "playing",
+            "can_prev": mode == MODE_PLAYLIST
+            and any(
+                isinstance(q, list) and len(q) > 1 for q in (config.get("playlist") or {}).values()
+            )
+            and policy["desired"] == "playing",
+            "shuffle": bool(config.get("playlist_shuffle", False)),
+            "can_reload": mode == MODE_WEBPAGE and policy["desired"] == "playing",
             "can_interact": mode == MODE_WEBPAGE and bool(eligible) and not eligible(),
             "desired": policy["desired"],
             "state": "stopped" if stopped else self.observed,
@@ -192,6 +280,11 @@ class PanelStatus:
             "manual_pause": policy["manual_pause"],
             "reasons": policy["active_reasons"],
             "thumb": self._thumb(source) if mode != MODE_WEBPAGE else "",
+            "paused_until": int(getattr(self.server, "_pause_until", 0) or 0),
+            "recents": [
+                {"id": rid, "kind": kind, "title": title}
+                for rid, kind, _source, title in self._recent_list(config)
+            ],
             "position": position,
             "total": total,
             "upcoming": [

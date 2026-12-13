@@ -124,4 +124,38 @@ assert(paints === before && transport.unsubscribed === 3, 'Destroy ignores late 
         {upcoming: [{title: 'a', thumb: '/tmp/x.png'}]}])
         assert(load(bad).status === null, `Rejected: ${JSON.stringify(bad)}`);
 }
+// Recent sources and timed pause: strict fields, closed command arguments.
+{
+    const full = {...base, controls_version: 2, title: 't', mode: 'MODE_VIDEO', volume: 40, muted: false,
+        auto_muted: false, can_next: false, can_interact: false};
+    function loadWith(extra) {
+        const t = {...transport, requests: [], events: []};
+        t.call = function(owner, method, callback) { this.requests.push({owner, method, callback}); };
+        const px = new ServerProxy(() => {}, t);
+        t.owner(':1.31');
+        t.requests.shift().callback(JSON.stringify({...full, ...extra}), null);
+        return [px, t];
+    }
+    assert(loadWith({recents: [{id: 5, kind: 'web', title: 'x'}], paused_until: 1700000000})[0].status !== null,
+        'Valid recents and paused_until accepted');
+    for (const bad of [{recents: 'x'}, {recents: [{id: 0, kind: 'web', title: 'x'}]},
+        {recents: [{id: 1, kind: 'file', title: 'x'}]}, {recents: [{id: 1, kind: 'web', title: 3}]},
+        {recents: [{id: 2 ** 31, kind: 'web', title: 'x'}]},
+        {recents: Array.from({length: 13}, (_v, i) => ({id: i + 1, kind: 'web', title: 'x'}))},
+        {paused_until: -1}, {paused_until: 'soon'}])
+        assert(loadWith(bad)[0].status === null, `Rejected: ${JSON.stringify(bad)}`);
+    for (const bad of [{can_prev: 'yes'}, {shuffle: 1}, {can_reload: null}])
+        assert(loadWith(bad)[0].status === null, `Rejected: ${JSON.stringify(bad)}`);
+    assert(loadWith({can_prev: true, shuffle: false, can_reload: false})[0].status !== null, 'New booleans accepted');
+    const [px, t] = loadWith({});
+    px.command('panel_shuffle', 1);
+    assert(t.requests.length === 0, 'Shuffle needs a boolean');
+    for (const [method, value] of [['panel_pause_for', 45], ['panel_pause_for', '30'], ['panel_play_recent', 0],
+        ['panel_play_recent', -3], ['panel_play_recent', 1.5], ['panel_play_recent', 2 ** 31]]) {
+        px.command(method, value);
+        assert(t.requests.length === 0, `Command refused: ${method} ${value}`);
+    }
+    px.command('panel_pause_for', 60);
+    assert(t.requests.length === 1 && t.requests[0].method === 'panel_pause_for', 'Valid pause length is sent');
+}
 print('Panel model and proxy: PASS');

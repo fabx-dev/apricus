@@ -152,6 +152,11 @@ class ApricusServer:
         <method name='panel_next'><arg type='b' direction='out'/></method>
         <method name='panel_volume'><arg type='i' direction='in'/></method>
         <method name='panel_mute'><arg type='b' direction='in'/></method>
+        <method name='panel_prev'><arg type='b' direction='out'/></method>
+        <method name='panel_reload_page'><arg type='b' direction='out'/></method>
+        <method name='panel_shuffle'><arg type='b' direction='in'/></method>
+        <method name='panel_pause_for'><arg type='i' direction='in'/></method>
+        <method name='panel_play_recent'><arg type='i' direction='in'/><arg type='b' direction='out'/></method>
         <method name='stream_cache'><arg type='s' direction='in'/><arg type='s' direction='out'/></method>
         <method name='GetPanelStatus'><arg type='s' direction='out'/></method>
         <signal name='PanelStatusChanged'><arg type='t' name='revision'/></signal>
@@ -448,24 +453,102 @@ class ApricusServer:
         _authorize("panel_mute", dbus_context)
         self.is_mute = bool(muted)
 
-    def panel_next(self, dbus_context=None):
-        _authorize("panel_next", dbus_context)
-        if (
-            self.config.get(CONFIG_KEY_MODE) != MODE_PLAYLIST
-            or self.policy.compute().desired != PLAY
-        ):
+    def panel_pause_for(self, minutes, dbus_context=None):
+        """Manual pause that ends by itself (30/60/120 min, or until 07:00)."""
+        _authorize("panel_pause_for", dbus_context)
+        from apricus.panel_status import PAUSE_CHOICES
+
+        minutes = int(minutes)
+        if minutes not in PAUSE_CHOICES:
+            raise ValueError("invalid pause length")
+        if self.policy.latches()["manual_stop"]:
+            return
+        if minutes < 0:
+            import datetime
+
+            now = datetime.datetime.now()
+            wake = now.replace(hour=7, minute=0, second=0, microsecond=0)
+            if wake <= now:
+                wake += datetime.timedelta(days=1)
+            seconds = int((wake - now).total_seconds())
+        else:
+            seconds = minutes * 60
+        self.pause_playback()  # also clears any earlier timer
+        self._pause_until = int(time.time()) + seconds
+        self._pause_timer = GLib.timeout_add_seconds(max(1, seconds), self._pause_expired)
+
+    def _clear_pause_timer(self):
+        timer = getattr(self, "_pause_timer", 0)
+        if timer:
+            GLib.source_remove(timer)
+        self._pause_timer = 0
+        self._pause_until = 0
+
+    def _pause_expired(self):
+        self._pause_timer = 0
+        if getattr(self, "_pause_until", 0):
+            self._pause_until = 0
+            self.start_playback()
+        return False
+
+    def panel_play_recent(self, item_id, dbus_context=None):
+        """Apply one of the sources the server itself listed as recent."""
+        _authorize("panel_play_recent", dbus_context)
+        from apricus.panel_status import recent_entries
+        from apricus.utils import ConfigUtil
+
+        try:
+            entries = recent_entries(ConfigUtil().load() or self.config)
+        except Exception:  # noqa: BLE001
+            return False
+        for rid, kind, source, _title in entries:
+            if rid != int(item_id):
+                continue
+            if kind == "video":
+                self.video(source)
+            elif kind == "stream":
+                self.stream(source)
+            else:
+                self.webpage(source)
+            return True
+        return False
+
+    def _panel_player_call(self, mode, method):
+        """Ask the live player for ``method`` when it is in ``mode`` and playing."""
+        if self.config.get(CONFIG_KEY_MODE) != mode or self.policy.compute().desired != PLAY:
             return False
         from apricus.async_rpc import call
 
         call(
             DBUS_NAME_PLAYER,
-            "next_item",
+            method,
             [],
-            lambda _value, error: (
-                logger.warning("[Panel] Could not advance playlist") if error else None
-            ),
+            lambda _value, error: logger.warning("[Panel] %s failed", method) if error else None,
         )
         return True
+
+    def panel_next(self, dbus_context=None):
+        _authorize("panel_next", dbus_context)
+        return self._panel_player_call(MODE_PLAYLIST, "next_item")
+
+    def panel_prev(self, dbus_context=None):
+        _authorize("panel_prev", dbus_context)
+        return self._panel_player_call(MODE_PLAYLIST, "prev_item")
+
+    def panel_reload_page(self, dbus_context=None):
+        _authorize("panel_reload_page", dbus_context)
+        return self._panel_player_call(MODE_WEBPAGE, "reload_page")
+
+    def panel_shuffle(self, enabled, dbus_context=None):
+        """Turn playlist shuffle on or off; a running playlist is reshuffled now."""
+        _authorize("panel_shuffle", dbus_context)
+        self._load_config()
+        self.config["playlist_shuffle"] = bool(enabled)
+        self._save_config()
+        if self.config.get(CONFIG_KEY_MODE) == MODE_PLAYLIST and not self.config.get(
+            CONFIG_KEY_STOPPED, False
+        ):
+            self.reload()
 
     def reason_active_changed(self, reason, active):
         """Feed an automatic reason (internal; M3 will also call this for
@@ -1089,6 +1172,7 @@ class ApricusServer:
         decoder allocations. RESUME creates fresh handles; none are reused.
         """
         _authorize("stop_playback", dbus_context)
+        self._clear_pause_timer()
         self._load_config()
         self.policy.request_manual_stop()
         self._sync_policy_persist(stop_to=True)
@@ -1259,6 +1343,7 @@ class ApricusServer:
 
     def pause_playback(self, dbus_context=None):
         _authorize("pause_playback", dbus_context)
+        self._clear_pause_timer()
         if self.policy.latches()["manual_stop"]:
             return  # M1 semantics: no player exists while stopped.
         out, _ = self.policy.request_manual_pause()
@@ -1267,6 +1352,7 @@ class ApricusServer:
 
     def start_playback(self, dbus_context=None):
         _authorize("start_playback", dbus_context)
+        self._clear_pause_timer()
         if self.policy.latches()["manual_stop"]:
             return  # M1 semantics: explicit resume_playback required.
         out, _ = self.policy.request_manual_resume()
