@@ -112,6 +112,24 @@ def _capped_get(url, timeout, max_bytes):
     return data
 
 
+def N_(message):
+    """Mark a string for extraction; it is translated later with _()."""
+    return message
+
+
+class _RowSubtitle:
+    """Lets code that sets plain label text drive an Adw.ActionRow subtitle."""
+
+    def __init__(self, row):
+        self._row = row
+
+    def set_text(self, text):
+        self._row.set_subtitle(GLib.markup_escape_text(text))
+
+    def get_text(self):
+        return self._row.get_subtitle() or ""
+
+
 class ControlPanel(Adw.Application):
     # Human-readable mode labels (mode codes like MODE_VIDEO are
     # implementation details, never shown raw).
@@ -3369,12 +3387,12 @@ class ControlPanel(Adw.Application):
         self._toast(f"Streaming on {target}")
 
     WEB_EXAMPLES = (
-        ("Windy", "https://www.windy.com/", "Live weather map"),
-        ("Earth", "https://earth.nullschool.net/", "Live earth data"),
-        ("Attacks", "https://www.digitalattackmap.com/", "Live cyber attacks"),
-        ("Bitcoin", "https://bitcoin.clarkmoody.com/", "Live market dashboard"),
-        ("Lightning", "https://www.lightningmaps.org/", "Live lightning map"),
-        ("Silk", "https://weavesilk.com/", "Interactive silk art"),
+        ("Windy", "https://www.windy.com/", N_("Live weather map")),
+        ("Earth", "https://earth.nullschool.net/", N_("Live earth data")),
+        ("Attacks", "https://www.digitalattackmap.com/", N_("Live cyber attacks")),
+        ("Bitcoin", "https://bitcoin.clarkmoody.com/", N_("Live market dashboard")),
+        ("Lightning", "https://www.lightningmaps.org/", N_("Live lightning map")),
+        ("Silk", "https://weavesilk.com/", N_("Interactive silk art")),
     )
 
     @staticmethod
@@ -3467,29 +3485,34 @@ class ControlPanel(Adw.Application):
         self.web_detect_row.add_suffix(self.web_detect_spinner)
         box.append(self.web_detect_row)
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        row.set_halign(Gtk.Align.FILL)
-        apply_btn = Gtk.Button(label=_("Apply"))
-        apply_btn.add_css_class("suggested-action")
-        apply_btn.connect("clicked", self.on_webpage_apply)
+        row.set_halign(Gtk.Align.END)
         open_btn = Gtk.Button(label=_("Open in browser"))
         open_btn.set_tooltip_text(_("Open the entered address in the browser"))
         open_btn.connect("clicked", self.on_webpage_open_browser)
-        row.append(apply_btn)
         row.append(open_btn)
+        apply_btn = Gtk.Button(label=_("Apply"))
+        apply_btn.add_css_class("suggested-action")
+        apply_btn.connect("clicked", self.on_webpage_apply)
+        row.append(apply_btn)
         box.append(row)
         self.webpage_apply_btn = apply_btn
-        self.web_interact_btn = Gtk.Button(label=_("Interact with webpage"))
+        interact_group = Adw.PreferencesGroup()
+        interact_row = Adw.ActionRow()
+        interact_row.set_title(_("Interact with webpage"))
+        interact_row.set_subtitle(_("Checking webpage interaction…"))
+        interact_row.add_prefix(Gtk.Image.new_from_icon_name("input-mouse-symbolic"))
+        self.web_interact_btn = Gtk.Button(label=_("Interact"))
+        self.web_interact_btn.set_valign(Gtk.Align.CENTER)
         self.web_interact_btn.set_sensitive(False)
         self.web_interact_btn.set_tooltip_text(
             _("Interact with the currently applied webpage without reloading it")
         )
         self.web_interact_btn.connect("clicked", self._on_web_interact)
-        row.append(self.web_interact_btn)
-        self.web_interaction_label = Gtk.Label(
-            label=_("Checking webpage interaction…"), xalign=0, wrap=True
-        )
-        self.web_interaction_label.add_css_class("dim-label")
-        box.append(self.web_interaction_label)
+        interact_row.add_suffix(self.web_interact_btn)
+        # The status text lives in the row subtitle; callers keep using set_text().
+        self.web_interaction_label = _RowSubtitle(interact_row)
+        interact_group.add(interact_row)
+        box.append(interact_group)
         file_group = Adw.PreferencesGroup()
         file_group.set_title(_("Local web page"))
         self.web_file_row = Adw.ActionRow()
@@ -3515,6 +3538,7 @@ class ControlPanel(Adw.Application):
         file_group.add_controller(drop_html)
         insp_group = Adw.PreferencesGroup()
         insp_group.set_title(_("Inspiration"))
+        insp_group.set_description(_("Pick one to load its address, then press Apply."))
         insp_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         for name, url, desc in self.WEB_EXAMPLES:
             chip = Gtk.Button()
@@ -3524,7 +3548,7 @@ class ControlPanel(Adw.Application):
             chip_label = Gtk.Label(label=name)
             chip_box.append(chip_label)
             chip.set_child(chip_box)
-            chip.set_tooltip_text(f"{desc} — {url}")
+            chip.set_tooltip_text(f"{_(desc)} — {url}")
             chip.connect("clicked", self._on_web_example, url)
             insp_row.append(chip)
         insp_group.add(insp_row)
@@ -3558,19 +3582,18 @@ class ControlPanel(Adw.Application):
         self.web_saved_list.connect("row-activated", self._on_web_list_activated)
         self.web_saved_group.add(self.web_saved_list)
         box.append(self.web_saved_group)
-        web_recent_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        web_recent_label = Gtk.Label(label=_("Recent"))
-        web_recent_label.set_xalign(0)
-        web_recent_label.set_hexpand(True)
-        web_recent_box.append(web_recent_label)
+        self.web_recent_group = Adw.PreferencesGroup()
+        self.web_recent_group.set_title(_("Recent"))
         web_clear_btn = Gtk.Button(label=_("Clear"))
+        web_clear_btn.add_css_class("flat")
+        web_clear_btn.set_valign(Gtk.Align.CENTER)
         web_clear_btn.connect("clicked", self.on_clear_web_history)
-        web_recent_box.append(web_clear_btn)
-        box.append(web_recent_box)
+        self.web_recent_group.set_header_suffix(web_clear_btn)
         self.web_recent_list = Gtk.ListBox()
         self.web_recent_list.add_css_class("boxed-list")
         self.web_recent_list.connect("row-activated", self._on_web_list_activated)
-        box.append(self.web_recent_list)
+        self.web_recent_group.add(self.web_recent_list)
+        box.append(self.web_recent_group)
         self.web_empty = Adw.StatusPage()
         self.web_empty.set_icon_name("web-browser-symbolic")
         self.web_empty.set_title(_("No saved pages yet"))
@@ -3656,7 +3679,7 @@ class ControlPanel(Adw.Application):
             self.web_recent_list.append(self._web_list_row(entry, entry["url"] in fav_set, True))
         empty = not favorites and not history
         self.web_saved_group.set_visible(not empty)
-        self.web_recent_list.set_visible(not empty)
+        self.web_recent_group.set_visible(not empty)
         self.web_empty.set_visible(empty)
 
     def _on_web_list_activated(self, _listbox, row):
