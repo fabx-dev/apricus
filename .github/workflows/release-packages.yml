@@ -118,9 +118,12 @@ jobs:
       - name: Install flatpak-builder and GNOME 50 SDK
         run: |
           sudo apt-get update
-          sudo apt-get install -y flatpak flatpak-builder
+          sudo apt-get install -y flatpak
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user -y flathub org.gnome.Platform//50 org.gnome.Sdk//50
+          # Ubuntu's flatpak-builder (1.4.2) installs Meson modules into /app/lib64,
+          # where later modules cannot find their pkg-config files. Flathub's
+          # builder (>= 1.4.4) uses /app/lib, as the manifest expects.
+          flatpak install --user -y flathub org.flatpak.Builder org.gnome.Platform//50 org.gnome.Sdk//50
 
       - name: Cache .flatpak-builder
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -134,7 +137,7 @@ jobs:
         run: |
           VERSION="$(sed -n "s/.*version:[[:space:]]*'\([^']*\)'.*/\1/p" meson.build | head -n1)"
           mkdir -p dist
-          flatpak-builder --user --force-clean --disable-rofiles-fuse \
+          dbus-run-session -- flatpak run --user org.flatpak.Builder --user --install-deps-from=flathub --force-clean --disable-rofiles-fuse \
             --repo=flatpak-repo build-flatpak-ci pkgs/flatpak/io.github.fabx_dev.Apricus.json
           flatpak build-bundle flatpak-repo "dist/apricus-${VERSION}.flatpak" io.github.fabx_dev.Apricus
           flatpak build-bundle --runtime flatpak-repo "dist/apricus-locale.flatpak" io.github.fabx_dev.Apricus.Locale
