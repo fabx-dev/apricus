@@ -42,18 +42,39 @@ class Button {
         };
     }
     add_child() {}
+    connect() { return 1; }
     destroy() { this.destroyed = true; }
 }
 Button.instances = [];
 const PanelMenu = {Button};
 const PopupMenu = {PopupMenuItem: Item, PopupImageMenuItem: Item, PopupSwitchMenuItem: Item,
-    PopupBaseMenuItem: Item, PopupSeparatorMenuItem: class {}};
+    PopupBaseMenuItem: Item, PopupSeparatorMenuItem: class {},
+    PopupMenuSection: class {
+        constructor() { this.actor = {visible: true}; this.rows = []; }
+        addMenuItem(item) { this.rows.push(item); }
+        removeAll() { this.rows = []; }
+    }};
 const Pango = {EllipsizeMode: {END: 3}};
 const Slider = {Slider: class {
     constructor(value) { this.value = value; this.handlers = {}; }
     connect(event, callback) { this.handlers[event] = callback; return 1; }
 }};
-const St = {Icon: class {}};
+class Actor {
+    constructor(props = {}) {
+        Object.assign(this, props);
+        this.children = [];
+        this.handlers = {};
+        this.clutter_text = {};
+    }
+    add_child(child) { this.children.push(child); }
+    connect(event, callback) { this.handlers[event] = callback; return 1; }
+    click() { this.handlers.clicked(); }
+    set_style(style) { this.style = style; }
+}
+const St = {Icon: class extends Actor {}, Label: class extends Actor {}, BoxLayout: class extends Actor {},
+    Widget: class extends Actor {}, Button: class extends Actor {}};
+const Clutter = {Orientation: {VERTICAL: 1}, ActorAlign: {END: 1, CENTER: 2}, EVENT_STOP: true, EVENT_PROPAGATE: false,
+    EventType: {BUTTON_PRESS: 4, SCROLL: 10}, ScrollDirection: {UP: 0, DOWN: 1, SMOOTH: 4}};
 let failRegistration = false;
 const Main = {panel: {addToStatusArea() {
     if (failRegistration)
@@ -96,25 +117,25 @@ const status = {state: 'playing', desired: 'playing', has_source: true,
     manual_pause: false, manual_stop: false, reasons: [], error: false};
 proxy.status = status;
 proxy.changed();
-assert(panel._action.label.text === 'Pause' && panel._action.sensitive, 'Playing menu');
-panel._action.activate();
+assert(panel._action.accessible_name === 'Pause' && panel._action.reactive, 'Playing menu');
+panel._action.click();
 assert(proxy.commands.pop() === 'pause_playback', 'Pause command');
 proxy.status = {...status, state: 'stopped', desired: 'stopped', manual_stop: true};
 proxy.changed();
-assert(panel._action.label.text === 'Resume' && !panel._stop.sensitive, 'Stopped menu');
-panel._action.activate();
+assert(panel._action.accessible_name === 'Resume' && !panel._stop.reactive, 'Stopped menu');
+panel._action.click();
 assert(proxy.commands.pop() === 'resume_playback', 'Resume from stop command');
 proxy.status = {...status, state: 'paused', desired: 'paused', reasons: ['fullscreen']};
 proxy.changed();
-assert(!panel._action.sensitive && panel._status.label.text.includes('Fullscreen'), 'Automatic reason visible');
+assert(!panel._action.reactive && panel._status.text.includes('Fullscreen'), 'Automatic reason visible');
 proxy.pending = true;
 proxy.changed();
-assert(!panel._stop.sensitive && !panel._open.sensitive, 'Pending commands disabled');
+assert(!panel._stop.reactive && !panel._open.sensitive, 'Pending commands disabled');
 proxy.pending = false;
 proxy.status = null;
 proxy.available = false;
 proxy.changed();
-assert(!panel._action.sensitive && panel._open.sensitive, 'Unavailable keeps Open');
+assert(!panel._action.reactive && panel._open.sensitive, 'Unavailable keeps Open');
 panel._open.activate();
 assert(launched === 1, 'Exported Snap launcher fallback');
 const callback = panel._button.menu.callback;
@@ -127,9 +148,9 @@ proxy.pending = false;
 proxy.status = {...status, controls_version: 2, title: 'Clip', mode: 'MODE_PLAYLIST',
     volume: 30, muted: false, auto_muted: false, can_next: true, can_interact: false};
 proxy.changed();
-assert(panel._title.label.text === 'Clip', 'v2 title shown');
-assert(panel._next.visible && panel._next.sensitive, 'Next offered for a playlist');
-panel._next.activate();
+assert(panel._title.text === 'Clip', 'v2 title shown');
+assert(panel._next.visible && panel._next.reactive, 'Next offered for a playlist');
+panel._next.click();
 assert(proxy.commands.pop() === 'panel_next', 'Next command');
 assert(!panel._interact.visible, 'Interact hidden outside webpage mode');
 proxy.status = {...proxy.status, mode: 'MODE_VIDEO', has_audio: true};
@@ -148,6 +169,43 @@ proxy.changed();
 assert(!panel._next.visible && panel._interact.visible && panel._interact.sensitive, 'Webpage mode menu');
 panel._interact.activate();
 assert(proxy.commands.pop() === 'web_interact', 'Interact command');
+// Card: mode chip with playlist position, thumbnail only from a thumbnail cache.
+proxy.status = {...proxy.status, mode: 'MODE_PLAYLIST', position: 2, total: 5,
+    thumb: '/home/u/.cache/thumbnails/large/abc.png',
+    upcoming: [{title: 'Next one', thumb: ''}, {title: 'After', thumb: '/home/u/.cache/thumbnails/large/d.png'}]};
+proxy.changed();
+assert(panel._mode.text === 'Playlist · 2 of 5', 'Playlist position chip');
+assert(panel._cardArt.style.includes('background-image: url("file:///home/u/.cache/thumbnails/large/abc.png")'),
+    'Thumbnail used as card background');
+assert(panel._upcoming.rows.length === 2 && panel._upcomingSeparator.visible, 'Up next rows shown');
+proxy.status = {...proxy.status, thumb: '/etc/passwd', upcoming: []};
+proxy.changed();
+assert(!panel._cardArt.style.includes('background-image'), 'Non-thumbnail paths are never loaded');
+assert(!panel._upcomingSeparator.visible && panel._upcoming.rows.length === 0, 'Up next hidden when empty');
+// Icon reflects the state.
+proxy.status = {...proxy.status, state: 'paused', desired: 'paused', manual_pause: true};
+proxy.changed();
+assert(panel._icon.style.includes('#f5c211'), 'Paused icon tint');
+proxy.status = {...proxy.status, state: 'playing', desired: 'playing', manual_pause: false, error: true};
+proxy.changed();
+assert(panel._icon.style.includes('#ff7b63'), 'Error icon tint');
+// Panel gestures: middle click toggles, wheel changes the volume.
+proxy.status = {...status, controls_version: 2, title: 'V', mode: 'MODE_VIDEO', volume: 40, muted: false,
+    auto_muted: false, can_next: false, can_interact: false, has_audio: true};
+proxy.changed();
+proxy.commands.length = 0;
+const middle = {type: () => 4, get_button: () => 2};
+assert(panel._onPanelEvent(middle) === true && proxy.commands.pop() === 'pause_playback', 'Middle click pauses');
+const wheel = {type: () => 10, get_scroll_direction: () => 0, get_scroll_delta: () => [0, 0]};
+proxy.commands.length = 0;
+let sent;
+proxy.command = (method, value) => { sent = [method, value]; };
+assert(panel._onPanelEvent(wheel) === true && sent[0] === 'panel_volume' && sent[1] === 45, 'Wheel up raises volume');
+assert(panel._onPanelEvent(wheel) === true && sent[1] === 50, 'Successive wheel steps accumulate before the server answers');
+proxy.status = {...proxy.status, has_audio: false};
+assert(panel._onPanelEvent(wheel) === false, 'No volume gesture without audio');
+print('Panel gestures and card: PASS');
+
 panel.destroy();
 assert(proxy.destroyed && panel._button.destroyed && !panel._button.menu.callback, 'Menu lifecycle cleanup');
 failRegistration = true;

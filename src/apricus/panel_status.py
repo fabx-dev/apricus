@@ -20,6 +20,32 @@ from apricus.commons import (
     MODE_WEBPAGE,
 )
 
+_THUMB_CACHE_SECONDS = 5
+
+
+def cached_thumbnail(path):
+    """Existing freedesktop thumbnail of a local file, or "".
+
+    Only looks the cache up; it never generates anything, so it is safe on the
+    server main loop. The GUI fills the cache when the library is shown.
+    """
+    import hashlib
+
+    if not isinstance(path, str) or not path.startswith("/") or "\n" in path:
+        return ""
+    try:
+        digest = hashlib.md5(  # noqa: S324 - fixed by the thumbnail spec
+            GLib.filename_to_uri(path, None).encode("utf-8"), usedforsecurity=False
+        ).hexdigest()
+    except GLib.Error:
+        return ""
+    cache = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    for size in ("large", "x-large", "normal"):
+        candidate = os.path.join(cache, "thumbnails", size, f"{digest}.png")
+        if os.path.isfile(candidate):
+            return candidate
+    return ""
+
 
 class BridgePanel:
     """Closed command set the Shell panel may invoke through the Snap bridge.
@@ -85,7 +111,19 @@ class PanelStatus:
         self.closed = False
         self._media_checked = -10
         self._media_config = {}
+        self._thumbs = {}
         self._publish()
+
+    def _thumb(self, path):
+        now = self.clock()
+        hit = self._thumbs.get(path)
+        if hit is not None and now - hit[0] < _THUMB_CACHE_SECONDS:
+            return hit[1]
+        if len(self._thumbs) > 32:
+            self._thumbs.clear()
+        found = cached_thumbnail(path)
+        self._thumbs[path] = (now, found)
+        return found
 
     def _publish(self):
         policy = self.server.engine_snapshot
@@ -99,6 +137,7 @@ class PanelStatus:
 
                 self._media_config = ConfigUtil().load()
         source = (config.get("data_source") or {}).get("Default", "")
+        position, total, upcoming = 0, 0, []
         if mode == MODE_PLAYLIST:
             queues = config.get("playlist") or {}
             key = "Default"
@@ -117,6 +156,12 @@ class PanelStatus:
                 index = 0
             if queue:
                 source = queue[index % len(queue)]
+                position = index % len(queue) + 1
+                total = len(queue)
+                upcoming = [
+                    queue[(index + step) % len(queue)]
+                    for step in range(1, min(3, len(queue) - 1) + 1)
+                ]
         try:
             parts = urlsplit(str(source))
             title = (
@@ -146,6 +191,18 @@ class PanelStatus:
             "manual_stop": stopped,
             "manual_pause": policy["manual_pause"],
             "reasons": policy["active_reasons"],
+            "thumb": self._thumb(source) if mode != MODE_WEBPAGE else "",
+            "position": position,
+            "total": total,
+            "upcoming": [
+                {
+                    "title": "".join(c for c in os.path.basename(str(path)) if c.isprintable())[
+                        :160
+                    ],
+                    "thumb": self._thumb(path),
+                }
+                for path in upcoming
+            ],
             "has_audio": self.has_audio,
             "has_source": self.server.config.get(CONFIG_KEY_MODE, MODE_NULL) != MODE_NULL,
             "error": self.failed and not stopped,
