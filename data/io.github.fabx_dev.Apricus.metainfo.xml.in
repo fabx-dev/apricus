@@ -41,6 +41,16 @@
   </screenshots>
 
   <releases>
+    <release version="2.2.0" date="2026-12-13" type="stable">
+      <description>
+        <ul>
+          <li>Every tab was reviewed: same header, clearer layout and empty states</li>
+          <li>Playlist rows show length and the video playing now; applying stays explicit with an unapplied-changes indicator</li>
+          <li>Now Playing lists the videos that really come next</li>
+          <li>Translations in sync, including previously untranslated texts</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.1.4" date="2026-12-13" type="stable">
       <description>
         <ul>

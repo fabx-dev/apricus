@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.2.0 — 2026-12-13
+
+A review of every tab for clarity. No change to playback or to the GNOME extension (still version 8).
+
+- All tabs share the same header banner and layout.
+- Library: the folder card (rescan, open, choose) is at the top, a fixed bar holds Add to playlist and Apply selected, double-click or Enter applies a video, and an empty state explains what to do. Play/Pause (already in Now Playing) and Quit are gone from this tab.
+- Playlist: rebuilt as a list of rows (thumbnail, title, folder and length) with a visible Remove button, a menu to move or show in folder, drag and drop and Alt+Up/Down. Apply stays explicit: a bar shows the video count and total length, flags unapplied changes and enables Apply only when needed. The video playing now is marked. Shuffle is a switch that shows the saved setting (it always started off before).
+- Now Playing: Up next now lists the videos after the current one instead of the first three; volume and mute are hidden for playlists and web pages.
+- Streaming and Web Page: clearer layout, recent sources in their own group with Clear, one primary action per card.
+- Settings: header banner and a complete keyboard and mouse shortcuts guide.
+- Translations: the five languages are in sync (it, de, fr, es, ja) and strings that were hard-coded in English (row menus, toasts) are now translated. The de, fr, es and ja texts have not been reviewed by native speakers.
 ## 2.1.4 — 2026-12-13
 
 - Flatpak: the package builds again (CI now uses Flathub's flatpak-builder) and works like the Snap: GNOME panel, window-state detection (pause on maximized or fullscreen windows) and web-page interaction. Needs GNOME extension version 8.
