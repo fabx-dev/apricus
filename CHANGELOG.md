@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.3 — 2026-12-13
 
 - Settings: the GNOME extension section is now a guided two-step flow for Snap/Flatpak (open a terminal and run one command, then log out and back in). The installation files are prepared automatically, only the step that applies is shown, and the page refreshes by itself. The status line no longer carries shell commands.
 - The extension installer enables the extension for the next login, so it no longer stays off after a first install.

@@ -41,6 +41,14 @@
   </screenshots>
 
   <releases>
+    <release version="2.1.3" date="2026-12-13" type="stable">
+      <description>
+        <ul>
+          <li>Guided two-step setup of the GNOME extension in Settings for Snap and Flatpak</li>
+          <li>The extension installer now enables the extension for the next login</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.1.2" date="2026-12-13" type="stable">
       <description>
         <ul>
