@@ -701,53 +701,81 @@ class ControlPanel(Adw.Application):
     def _library_page(self):
         from apricus.gui.gtk4lib import build_store, make_factory, selected_paths
 
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        box.set_margin_top(16)
-        box.set_margin_bottom(16)
-        box.set_margin_start(16)
-        box.set_margin_end(16)
-        hint = Gtk.Label(
-            label=_("Click to select. Ctrl+click or Shift+click selects more than one.")
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.set_margin_top(24)
+        box.set_margin_bottom(12)
+        box.set_margin_start(24)
+        box.set_margin_end(24)
+        hero, _refs = self._build_hero(
+            "folder-videos-symbolic",
+            _("Library"),
+            _("Click to select. Ctrl+click or Shift+click selects more than one."),
         )
-        hint.set_xalign(0)
-        hint.add_css_class("dim-label")
-        box.append(hint)
-        scrolled = Gtk.ScrolledWindow()
-        scrolled.set_vexpand(True)
-        scrolled.set_hexpand(True)
+        box.append(hero)
+        source_row = Adw.ActionRow()
+        source_row.add_css_class("card")
+        source_row.set_title(_("No folder chosen"))
+        source_row.set_subtitle(_("Choose the folder scanned for local videos"))
+        source_row.add_prefix(Gtk.Image.new_from_icon_name("folder-symbolic"))
+        open_btn = Gtk.Button()
+        open_btn.set_icon_name("folder-open-symbolic")
+        open_btn.add_css_class("flat")
+        open_btn.set_tooltip_text(_("Open the video folder in the file manager"))
+        open_btn.set_valign(Gtk.Align.CENTER)
+        open_btn.connect("clicked", self.on_open_video_dir)
+        refresh_btn = Gtk.Button()
+        refresh_btn.set_icon_name("view-refresh-symbolic")
+        refresh_btn.add_css_class("flat")
+        refresh_btn.set_tooltip_text(_("Rescan the source folder (Ctrl+R)"))
+        refresh_btn.set_valign(Gtk.Align.CENTER)
+        refresh_btn.connect("clicked", lambda *_a: self.on_refresh_library())
+        choose_btn = Gtk.Button(label=_("Choose…"))
+        choose_btn.set_tooltip_text(_("Choose the folder scanned for local videos"))
+        choose_btn.set_valign(Gtk.Align.CENTER)
+        choose_btn.connect("clicked", self.on_choose_video_dir)
+        source_row.add_suffix(refresh_btn)
+        source_row.add_suffix(open_btn)
+        source_row.add_suffix(choose_btn)
+        self.source_row = source_row
+        box.append(source_row)
         self.video_store = build_store([])
         self.video_selection = Gtk.MultiSelection.new(self.video_store)
         grid = Gtk.GridView(model=self.video_selection, factory=make_factory())
         grid.set_min_columns(2)
         grid.set_max_columns(6)
+        grid.set_single_click_activate(False)
+        grid.connect("activate", self._on_library_activate)
+        self.library_grid = grid
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_vexpand(True)
+        scrolled.set_hexpand(True)
+        scrolled.set_min_content_height(220)
         scrolled.set_child(grid)
+        self.library_scroll = scrolled
         box.append(scrolled)
+        self.library_empty = Adw.StatusPage()
+        self.library_empty.set_icon_name("folder-videos-symbolic")
+        self.library_empty.add_css_class("compact")
+        self.library_empty.set_vexpand(True)
+        self.library_empty.set_title(_("No videos here"))
+        self.library_empty.set_description(
+            _("Put videos in the chosen folder, or choose a different one.")
+        )
+        self.library_empty.set_visible(False)
+        box.append(self.library_empty)
+        outer.append(box)
+        outer.get_first_child().set_vexpand(True)
+        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        bar.set_margin_top(12)
+        bar.set_margin_bottom(12)
+        bar.set_margin_start(24)
+        bar.set_margin_end(24)
         self.selection_label = Gtk.Label(label="")
         self.selection_label.set_xalign(0)
-        box.append(self.selection_label)
-        source_row = Adw.ActionRow()
-        source_row.set_title(_("No folder chosen"))
-        source_row.set_subtitle(_("Choose the folder scanned for local videos"))
-        choose_btn = Gtk.Button(label=_("Choose…"))
-        choose_btn.set_tooltip_text(_("Choose the folder scanned for local videos"))
-        choose_btn.set_valign(Gtk.Align.CENTER)
-        choose_btn.connect("clicked", self.on_choose_video_dir)
-        source_row.add_suffix(choose_btn)
-        open_btn = Gtk.Button()
-        open_btn.set_icon_name("folder-open-symbolic")
-        open_btn.set_tooltip_text(_("Open the video folder in the file manager"))
-        open_btn.set_valign(Gtk.Align.CENTER)
-        open_btn.connect("clicked", self.on_open_video_dir)
-        source_row.add_suffix(open_btn)
-        self.source_row = source_row
-        box.append(source_row)
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        row.set_halign(Gtk.Align.FILL)
-        apply_btn = Gtk.Button(label=_("Apply selected"))
-        apply_btn.add_css_class("suggested-action")
-        apply_btn.set_tooltip_text(_("Use the selected video as live wallpaper"))
-        apply_btn.connect("clicked", self.on_library_apply)
-        self.apply_btn = apply_btn
+        self.selection_label.set_hexpand(True)
+        self.selection_label.add_css_class("dim-label")
+        bar.append(self.selection_label)
         add_split = Adw.SplitButton()
         add_split.set_child(Gtk.Label(label=_("Add to playlist")))
         add_split.set_tooltip_text(_("Add the selected videos to the playlist queue"))
@@ -766,34 +794,19 @@ class ControlPanel(Adw.Application):
         add_menu.set_child(add_box)
         add_split.set_popover(add_menu)
         self.add_split = add_split
+        apply_btn = Gtk.Button(label=_("Apply selected"))
+        apply_btn.add_css_class("suggested-action")
+        apply_btn.set_tooltip_text(_("Use the selected video as live wallpaper"))
+        apply_btn.connect("clicked", self.on_library_apply)
+        self.apply_btn = apply_btn
         self.video_selection.connect("selection-changed", self._on_lib_selection)
-        row.append(apply_btn)
-        lib_spacer = Gtk.Box()
-        lib_spacer.set_hexpand(True)
-        row.append(lib_spacer)
-        row.append(add_split)
-        play = Gtk.Button(label=_("Play/Pause"))
-        play.set_tooltip_text(_("Toggle playback"))
-        play.connect("clicked", self.on_play_pause)
-        row.append(play)
-        quit_btn = Gtk.Button(label=_("Quit"))
-        quit_btn.set_tooltip_text(_("Close the panel. Wallpaper keeps running"))
-        quit_btn.connect("clicked", lambda *_: self.quit())
-        row.append(quit_btn)
-        more_btn = Gtk.MenuButton()
-        more_btn.set_icon_name("view-more-symbolic")
-        more_btn.set_tooltip_text(_("More library actions"))
-        more_menu = Gtk.Popover()
-        more_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        refresh_btn = Gtk.Button(label=_("Refresh"))
-        refresh_btn.add_css_class("flat")
-        refresh_btn.set_tooltip_text(_("Rescan the source folder"))
-        refresh_btn.connect("clicked", lambda *_a: (more_menu.popdown(), self.on_refresh_library()))
-        more_box.append(refresh_btn)
-        more_menu.set_child(more_box)
-        more_btn.set_popover(more_menu)
-        row.append(more_btn)
-        box.append(row)
+        bar.append(add_split)
+        bar.append(apply_btn)
+        self.library_bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.library_bar.append(Gtk.Separator())
+        self.library_bar.append(bar)
+        outer.append(self.library_bar)
+        box = outer
         refresh_shortcut = Gtk.Shortcut.new(
             Gtk.KeyvalTrigger.new(Gdk.KEY_r, Gdk.ModifierType.CONTROL_MASK),
             Gtk.CallbackAction.new(lambda *_a: (self.on_refresh_library(), True)),
@@ -803,7 +816,36 @@ class ControlPanel(Adw.Application):
         box.add_controller(shortcuts)
         self._lib_selected_paths = selected_paths
         self._refresh_source_row()
+        self._update_lib_actions(0)
+        self._update_library_empty()
         return box
+
+    def _on_library_activate(self, _grid, position):
+        """Double-click / Enter on a video applies it."""
+        self.video_selection.unselect_all()
+        self.video_selection.select_item(position, True)
+        self.on_library_apply()
+
+    def _update_library_empty(self):
+        empty = self.video_store.get_n_items() == 0
+        page = getattr(self, "library_empty", None)
+        if page is not None:
+            if resolve_video_dir(getattr(self, "config", None) or {}) is None:
+                page.set_title(_("Choose a video folder"))
+                page.set_description(_("Apricus will show the videos it finds there."))
+            else:
+                page.set_title(_("No videos here"))
+                page.set_description(
+                    _("Put videos in the chosen folder, or choose a different one.")
+                )
+        for name, visible in (
+            ("library_scroll", not empty),
+            ("library_empty", empty),
+            ("library_bar", not empty),
+        ):
+            widget = getattr(self, name, None)
+            if widget is not None:
+                widget.set_visible(visible)
 
     def _on_lib_selection(self, *_args):
         paths = self._lib_selected_paths(self.video_selection, self.video_store)
@@ -5021,6 +5063,7 @@ class ControlPanel(Adw.Application):
         items = [VideoItem(p) for p in paths]
         self.video_store.splice(0, self.video_store.get_n_items(), items)
         self._on_lib_selection()
+        self._update_library_empty()
 
     def on_play_pause(self, *_args):
         # Ignore repeated clicks while a transport operation is in flight:
