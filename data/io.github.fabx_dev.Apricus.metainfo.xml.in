@@ -41,6 +41,16 @@
   </screenshots>
 
   <releases>
+    <release version="2.3.0" date="2026-12-13" type="stable">
+      <description>
+        <ul>
+          <li>New GNOME panel: now-playing card with thumbnail, round controls, next videos, middle-click pause and wheel volume (extension version 11)</li>
+          <li>Panel commands: recent sources, timed pause, previous and shuffle for playlists, reload for web pages</li>
+          <li>The panel keeps a fixed width and Settings matches the other tabs</li>
+          <li>Playlist status text and the Add to playlist menu alignment fixed</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.2.0" date="2026-12-13" type="stable">
       <description>
         <ul>
