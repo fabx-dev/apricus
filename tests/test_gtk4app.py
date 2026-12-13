@@ -1004,6 +1004,20 @@ def playlist_total_and_playing_marker():
 
 
 @check
+def popover_menu_entries_are_left_aligned():
+    import gi
+
+    gi.require_version("Gtk", "4.0")
+    from gi.repository import Gtk
+
+    btn = app.ControlPanel._menu_button("Add all")
+    label = btn.get_child()
+    assert label.get_xalign() == 0.0, label.get_xalign()
+    assert btn.get_halign() == Gtk.Align.FILL
+    assert btn.has_css_class("flat")
+
+
+@check
 def queue_row_handle_resolves_position_and_item():
     import gi
 
@@ -4431,3 +4445,7 @@ def test_queue_row_handle_resolves_position_and_item():
 
 def test_playlist_total_and_playing_marker():
     _run("playlist_total_and_playing_marker")
+
+
+def test_popover_menu_entries_are_left_aligned():
+    _run_display("popover_menu_entries_are_left_aligned")

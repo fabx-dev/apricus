@@ -782,11 +782,9 @@ class ControlPanel(Adw.Application):
         add_split.connect("clicked", self.on_library_add)
         add_menu = Gtk.Popover()
         add_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        add_selected_btn = Gtk.Button(label=_("Add selected"))
-        add_selected_btn.add_css_class("flat")
+        add_selected_btn = self._menu_button(_("Add selected"))
         add_selected_btn.connect("clicked", lambda *_a: (add_menu.popdown(), self.on_library_add()))
-        add_all_btn = Gtk.Button(label=_("Add all"))
-        add_all_btn.add_css_class("flat")
+        add_all_btn = self._menu_button(_("Add all"))
         add_all_btn.set_tooltip_text(_("Add every video in the library to the playlist queue"))
         add_all_btn.connect("clicked", lambda *_a: (add_menu.popdown(), self.on_library_add_all()))
         add_box.append(add_selected_btn)
@@ -927,12 +925,7 @@ class ControlPanel(Adw.Application):
         anchor._active_popover = popover
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         for label, key in self._monitor_menu_items(path):
-            btn = Gtk.Button(label=label)
-            btn.add_css_class("flat")
-            btn.set_halign(Gtk.Align.FILL)
-            child = btn.get_child()
-            if hasattr(child, "set_xalign"):
-                child.set_xalign(0.0)
+            btn = self._menu_button(label)
             btn.connect(
                 "clicked",
                 lambda *_a, k=key: (popover.popdown(), on_pick(k)),
@@ -1231,8 +1224,7 @@ class ControlPanel(Adw.Application):
             (_("Move to bottom"), self._on_queue_row_bottom),
             (_("Show in folder"), self._on_queue_row_show_in_folder),
         ):
-            entry = Gtk.Button(label=label)
-            entry.add_css_class("flat")
+            entry = self._menu_button(label)
             entry.connect(
                 "clicked",
                 lambda *_a, h=handler: (more_menu.popdown(), h(None, ref)),
@@ -1599,6 +1591,17 @@ class ControlPanel(Adw.Application):
             widget = getattr(self, name, None)
             if widget is not None:
                 widget.set_visible(visible)
+
+    @staticmethod
+    def _menu_button(label):
+        """Flat, left-aligned entry for popover menus."""
+        btn = Gtk.Button(label=label)
+        btn.add_css_class("flat")
+        btn.set_halign(Gtk.Align.FILL)
+        child = btn.get_child()
+        if hasattr(child, "set_xalign"):
+            child.set_xalign(0.0)
+        return btn
 
     @staticmethod
     def _clamp_page(box, maximum_size=700):
