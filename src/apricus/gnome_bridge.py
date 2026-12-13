@@ -15,6 +15,11 @@ import time
 NAME = "io.github.fabxdev.Apricus.GnomeBridge"
 PATH = "/io/github/fabxdev/Apricus/GnomeBridge"
 INTERFACE = NAME + "1"
+SHELL_NAME = "org.gnome.Shell"
+# The extension runs inside gnome-shell, so it shares the Shell's unique bus
+# connection. A Flatpak cannot see org.gnome.Shell (that would need broad
+# talk access), but it may talk to the extension's own name.
+EXTENSION_NAME = "org.gnome.Shell.Extensions.ApricusIntegration"
 LEASE_SECONDS = 90
 RENEW_SECONDS = 30
 logger = logging.getLogger(__name__)
@@ -328,10 +333,19 @@ XML = f"""<node><interface name="{INTERFACE}">
 
 
 class Bridge:
+    sandboxed = False
+    trusted_name = SHELL_NAME
+
     def __init__(self, changed, on_window_frame=None, on_window_lost=None):
         from gi.repository import Gio, GLib
 
         self.Gio, self.GLib = Gio, GLib
+        from apricus.utils import is_flatpak
+
+        # Whose unique connection every caller must match, and whether its
+        # credentials can be queried (the Flatpak bus proxy hides them).
+        self.sandboxed = is_flatpak()
+        self.trusted_name = EXTENSION_NAME if self.sandboxed else SHELL_NAME
         self.registration = Registration(changed)
         self.window_registration = WindowRegistration(lambda: self._window_changed())
         self._on_window_frame = on_window_frame
@@ -411,7 +425,7 @@ class Bridge:
             "org.freedesktop.DBus",
             "NameOwnerChanged",
             "/org/freedesktop/DBus",
-            "org.gnome.Shell",
+            self.trusted_name,
             self.Gio.DBusSignalFlags.NONE,
             lambda *_: self._invalidate("shell_owner_changed"),
         )
@@ -545,7 +559,7 @@ class Bridge:
                 if uid != os.getuid() or not isinstance(pid, int) or pid <= 0:
                     raise ValueError("unverifiable Shell credentials")
                 logger.debug("[GnomeBridge] sender=%s uid=%s pid=%s", sender, uid, pid)
-                self._query("GetNameOwner", "org.gnome.Shell", apply)
+                self._query("GetNameOwner", self.trusted_name, apply)
             except Exception as error:
                 finish(error)
 
@@ -553,7 +567,11 @@ class Bridge:
             try:
                 owner = bus.call_finish(result).unpack()[0]
                 if owner != sender or self.closed or epoch != self.epoch:
-                    raise ValueError("sender is not current org.gnome.Shell owner")
+                    raise ValueError(f"sender is not current {self.trusted_name} owner")
+                if self.sandboxed:
+                    # The session bus is per user and the proxy hides credentials.
+                    self._query("GetNameOwner", self.trusted_name, apply)
+                    return
                 # sender == owner: credentials belong to precisely that unique
                 # connection, not a PID/UUID supplied by the client.
                 self._query("GetConnectionCredentials", sender, credentials)
@@ -561,7 +579,7 @@ class Bridge:
                 finish(error)
 
         try:
-            self._query("GetNameOwner", "org.gnome.Shell", owner_checked)
+            self._query("GetNameOwner", self.trusted_name, owner_checked)
         except Exception as error:
             finish(error)
 
@@ -606,11 +624,11 @@ _bridge = None
 
 
 def start(changed, on_window_frame=None, on_window_lost=None):
-    """Server-owned on GNOME Wayland; Flatpak has no ownership permission."""
+    """Server-owned on GNOME Wayland (Flatpak holds --own-name for the bridge)."""
     global _bridge
-    from apricus.utils import is_flatpak, is_gnome, is_wayland
+    from apricus.utils import is_gnome, is_wayland
 
-    if _bridge is None and not is_flatpak() and is_gnome() and is_wayland():
+    if _bridge is None and is_gnome() and is_wayland():
         try:
             _bridge = Bridge(changed, on_window_frame, on_window_lost)
         except Exception:

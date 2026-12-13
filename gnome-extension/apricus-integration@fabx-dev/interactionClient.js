@@ -13,6 +13,7 @@ export function validRequest(request) {
         (request.state === 'WALLPAPER' || (
             /^[0-9a-f]{32}$/.test(request.token) &&
             Number.isInteger(request.pid) && request.pid > 0 &&
+            (request.app_id === undefined || /^[A-Za-z0-9_.-]{1,128}$/.test(request.app_id)) &&
             request.title === `Apricus Web [${request.token}]`));
 }
 

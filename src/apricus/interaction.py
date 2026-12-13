@@ -9,7 +9,10 @@ EXITING = "EXITING"
 
 
 class WebInteraction:
-    def __init__(self, eligible, player_call, publish, later, remove):
+    def __init__(self, eligible, player_call, publish, later, remove, app_id=""):
+        # Inside a Flatpak the player's PID is a sandbox PID the Shell never
+        # sees, so the window is matched by its sandboxed application id.
+        self.app_id = app_id
         self.eligible = eligible
         self.player_call = player_call
         self.publish = publish
@@ -56,13 +59,16 @@ class WebInteraction:
         }
 
     def request(self):
-        return {
+        value = {
             "version": 1,
             "state": self.state,
             "token": self.token,
             "pid": self.pid,
             "title": self.title,
         }
+        if self.app_id and self.state != WALLPAPER:
+            value["app_id"] = self.app_id
+        return value
 
     def integration(self, ready):
         self.ready = bool(ready)

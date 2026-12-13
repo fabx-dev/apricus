@@ -404,3 +404,49 @@ def test_panel_calls_fail_closed_without_a_panel(monkeypatch):
     invocation = Invocation()
     bridge._call(bus, ":1.14", None, None, "PanelStatus", GLib.Variant("()", ()), invocation)
     assert "panel unavailable" in invocation.error
+
+
+def sandboxed_bridge(monkeypatch, owners):
+    bridge, bus, glib = fake_bridge(monkeypatch, owners)
+    bridge.sandboxed = True
+    bridge.trusted_name = gnome_bridge.EXTENSION_NAME
+    asked = []
+    inner = bridge._query
+
+    def recording(method, argument, callback):
+        asked.append((method, argument))
+        inner(method, argument, callback)
+
+    bridge._query = recording
+    return bridge, bus, glib, asked
+
+
+def test_flatpak_authenticates_through_the_extension_name(monkeypatch):
+    bridge, bus, glib, asked = sandboxed_bridge(monkeypatch, [":1.14", ":1.14"])
+    invocation = authenticate(bridge, bus, glib)
+    assert not invocation.error
+    assert bridge.registration.status()[0] == "active"
+    # Only the extension name is queried; org.gnome.Shell and the connection
+    # credentials are hidden by the Flatpak bus proxy.
+    assert asked == [("GetNameOwner", gnome_bridge.EXTENSION_NAME)] * 2
+
+
+def test_flatpak_rejects_a_caller_that_is_not_the_extension_owner(monkeypatch):
+    bridge, bus, glib, asked = sandboxed_bridge(monkeypatch, [":1.14"])
+    invocation = authenticate(bridge, bus, glib, sender=":1.99")
+    assert "not current" in invocation.error
+    assert bridge.registration.status() is None
+    assert [method for method, _argument in asked] == ["GetNameOwner"]
+
+
+def test_native_still_authenticates_the_shell_and_its_credentials(monkeypatch):
+    bridge, bus, glib = fake_bridge(monkeypatch, [":1.14", ":1.14"])
+    seen = []
+    inner = bridge._query
+    bridge._query = lambda method, argument, callback: (
+        seen.append((method, argument)),
+        inner(method, argument, callback),
+    )[1]
+    assert not authenticate(bridge, bus, glib).error
+    assert seen[0] == ("GetNameOwner", "org.gnome.Shell")
+    assert ("GetConnectionCredentials", ":1.14") in seen

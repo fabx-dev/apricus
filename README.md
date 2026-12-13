@@ -55,7 +55,7 @@ Why Apricus:
 **Interact with webpage**
 
 - Interact with the same running WebKit page and WebView, without reloading or opening a browser, then return with **Done — Return to desktop**, owned by GNOME Shell.
-- Requires GNOME Wayland with integration revision 8 on native/Snap installations; unavailable in the 2.1.0 Flatpak package.
+- Requires GNOME Wayland with the GNOME extension (revision 14 or newer for the Flatpak) on native, Snap and Flatpak installations.
 
 See [RELEASE_NOTES_2.1.0.md](RELEASE_NOTES_2.1.0.md) and [CHANGELOG.md](CHANGELOG.md) for the full notes.
 
@@ -191,7 +191,7 @@ Updating works the same way: overwrite the files, then log out/in. Removing Apri
 Package differences:
 
 - **Native DEB/RPM**: M3 push and same-window web interaction with the matching rev8 extension on GNOME Wayland.
-- **Flatpak**: webpage display is available, but **Interact with webpage is unavailable in 2.1.0**. Exact bridge-name permission alone cannot resolve the Shell-owner check and sandbox/host PID mismatch in rev8. No broad bus access or confinement bypass is granted. Window-state preferences stay disabled until the server positively verifies a healthy `extension-push` source.
+- **Flatpak**: window push, the panel and web interaction work like the Snap. The Flatpak holds `--own-name` for the bridge and `--talk-name` for the extension only; the bridge identifies the Shell through the extension's own connection (the bus proxy hides `org.gnome.Shell`), and the Shell matches the player's window by its sandboxed application id instead of a PID. No broad bus access is granted.
 - **Strict Snap on Wayland**: window push and direct interaction arrive bridge-carried from rev8 to the server-owned Snap bridge; direct signal subscription stays unavailable under strict confinement. No control-center dependence.
 
 ---
