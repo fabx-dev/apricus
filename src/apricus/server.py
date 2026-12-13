@@ -152,6 +152,9 @@ class ApricusServer:
         <method name='panel_next'><arg type='b' direction='out'/></method>
         <method name='panel_volume'><arg type='i' direction='in'/></method>
         <method name='panel_mute'><arg type='b' direction='in'/></method>
+        <method name='panel_prev'><arg type='b' direction='out'/></method>
+        <method name='panel_reload_page'><arg type='b' direction='out'/></method>
+        <method name='panel_shuffle'><arg type='b' direction='in'/></method>
         <method name='panel_pause_for'><arg type='i' direction='in'/></method>
         <method name='panel_play_recent'><arg type='i' direction='in'/><arg type='b' direction='out'/></method>
         <method name='stream_cache'><arg type='s' direction='in'/><arg type='s' direction='out'/></method>
@@ -510,24 +513,42 @@ class ApricusServer:
             return True
         return False
 
-    def panel_next(self, dbus_context=None):
-        _authorize("panel_next", dbus_context)
-        if (
-            self.config.get(CONFIG_KEY_MODE) != MODE_PLAYLIST
-            or self.policy.compute().desired != PLAY
-        ):
+    def _panel_player_call(self, mode, method):
+        """Ask the live player for ``method`` when it is in ``mode`` and playing."""
+        if self.config.get(CONFIG_KEY_MODE) != mode or self.policy.compute().desired != PLAY:
             return False
         from apricus.async_rpc import call
 
         call(
             DBUS_NAME_PLAYER,
-            "next_item",
+            method,
             [],
-            lambda _value, error: (
-                logger.warning("[Panel] Could not advance playlist") if error else None
-            ),
+            lambda _value, error: logger.warning("[Panel] %s failed", method) if error else None,
         )
         return True
+
+    def panel_next(self, dbus_context=None):
+        _authorize("panel_next", dbus_context)
+        return self._panel_player_call(MODE_PLAYLIST, "next_item")
+
+    def panel_prev(self, dbus_context=None):
+        _authorize("panel_prev", dbus_context)
+        return self._panel_player_call(MODE_PLAYLIST, "prev_item")
+
+    def panel_reload_page(self, dbus_context=None):
+        _authorize("panel_reload_page", dbus_context)
+        return self._panel_player_call(MODE_WEBPAGE, "reload_page")
+
+    def panel_shuffle(self, enabled, dbus_context=None):
+        """Turn playlist shuffle on or off; a running playlist is reshuffled now."""
+        _authorize("panel_shuffle", dbus_context)
+        self._load_config()
+        self.config["playlist_shuffle"] = bool(enabled)
+        self._save_config()
+        if self.config.get(CONFIG_KEY_MODE) == MODE_PLAYLIST and not self.config.get(
+            CONFIG_KEY_STOPPED, False
+        ):
+            self.reload()
 
     def reason_active_changed(self, reason, active):
         """Feed an automatic reason (internal; M3 will also call this for

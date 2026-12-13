@@ -13,7 +13,7 @@ const BRIDGE_IFACE = `${BRIDGE_NAME}1`;
 const POLL_SECONDS = 2;
 const METHODS = new Set(['pause_playback', 'start_playback', 'stop_playback',
     'resume_playback', 'show_gui', 'panel_next', 'web_interact', 'panel_volume', 'panel_mute',
-    'panel_pause_for', 'panel_play_recent']);
+    'panel_pause_for', 'panel_play_recent', 'panel_prev', 'panel_shuffle', 'panel_reload_page']);
 const PAUSE_CHOICES = [30, 60, 120, -1];
 
 // Dependency injection keeps owner/race/disposal tests independent of Shell.
@@ -27,6 +27,10 @@ function validThumb(value) {
 }
 function validMedia(status) {
     const count = value => value === undefined || (Number.isInteger(value) && value >= 0 && value <= 100000);
+    for (const key of ['can_prev', 'shuffle', 'can_reload']) {
+        if (status[key] !== undefined && typeof status[key] !== 'boolean')
+            return false;
+    }
     if (!validThumb(status.thumb) || !count(status.position) || !count(status.total))
         return false;
     if (status.paused_until !== undefined && !(Number.isInteger(status.paused_until) &&
@@ -139,12 +143,15 @@ export class ServerProxy {
             return;
         if (method === 'panel_mute' && typeof value !== 'boolean')
             return;
+        if (method === 'panel_shuffle' && typeof value !== 'boolean')
+            return;
         if (method === 'panel_pause_for' && !PAUSE_CHOICES.includes(value))
             return;
         if (method === 'panel_play_recent' && !(Number.isInteger(value) && value > 0 && value <= 0x7fffffff))
             return;
         if (['panel_next', 'web_interact', 'panel_volume', 'panel_mute', 'panel_pause_for',
-            'panel_play_recent'].includes(method) && this.status?.controls_version !== 2)
+            'panel_play_recent', 'panel_prev', 'panel_shuffle', 'panel_reload_page'].includes(method) &&
+            this.status?.controls_version !== 2)
             return;
         if (method === 'panel_volume') {
             this._sendVolume(value);
@@ -159,7 +166,8 @@ export class ServerProxy {
             if (this._disposed || epoch !== this._epoch)
                 return;
             this.pending = false;
-            this.problem = error || (['panel_next', 'web_interact', 'panel_play_recent'].includes(method) && _reply === false) ? 'command' : null;
+            this.problem = error || (['panel_next', 'panel_prev', 'panel_reload_page', 'web_interact', 'panel_play_recent']
+                .includes(method) && _reply === false) ? 'command' : null;
             this._changed(this);
             // Keep a command error visible until a later explicit refresh.
             if (!this.problem)

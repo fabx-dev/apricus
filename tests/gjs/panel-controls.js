@@ -144,7 +144,12 @@ assert(paints === before && transport.unsubscribed === 3, 'Destroy ignores late 
         {recents: Array.from({length: 13}, (_v, i) => ({id: i + 1, kind: 'web', title: 'x'}))},
         {paused_until: -1}, {paused_until: 'soon'}])
         assert(loadWith(bad)[0].status === null, `Rejected: ${JSON.stringify(bad)}`);
+    for (const bad of [{can_prev: 'yes'}, {shuffle: 1}, {can_reload: null}])
+        assert(loadWith(bad)[0].status === null, `Rejected: ${JSON.stringify(bad)}`);
+    assert(loadWith({can_prev: true, shuffle: false, can_reload: false})[0].status !== null, 'New booleans accepted');
     const [px, t] = loadWith({});
+    px.command('panel_shuffle', 1);
+    assert(t.requests.length === 0, 'Shuffle needs a boolean');
     for (const [method, value] of [['panel_pause_for', 45], ['panel_pause_for', '30'], ['panel_play_recent', 0],
         ['panel_play_recent', -3], ['panel_play_recent', 1.5], ['panel_play_recent', 2 ** 31]]) {
         px.command(method, value);

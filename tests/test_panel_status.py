@@ -292,3 +292,87 @@ def test_play_recent_only_applies_listed_sources(monkeypatch, tmp_path):
     assert obj.panel_play_recent(11) is True
     assert obj.panel_play_recent(999) is False  # not something the server listed
     assert applied == [("stream", "https://s/x"), ("web", "https://w/y"), ("video", "/v/a.mp4")]
+
+
+def test_bridge_panel_new_playlist_and_web_commands():
+    import pytest
+
+    from apricus.panel_status import BridgePanel
+
+    calls = []
+    server = Mock()
+    server.panel_prev = lambda: calls.append("prev") or True
+    server.panel_reload_page = lambda: calls.append("reload") or False
+    server.panel_shuffle = lambda on: calls.append(("shuffle", on))
+    panel = BridgePanel(server)
+    assert panel.command("panel_prev") is True
+    assert panel.command("panel_reload_page") is False  # nothing to reload
+    assert panel.command("panel_shuffle", 1) is True
+    assert panel.command("panel_shuffle", 0) is True
+    for bad in (2, -1, "1"):
+        with pytest.raises(ValueError):
+            panel.command("panel_shuffle", bad)
+    assert calls == ["prev", "reload", ("shuffle", True), ("shuffle", False)]
+
+
+def test_panel_player_commands_only_in_the_right_mode(monkeypatch):
+    from apricus import server as srv
+    from apricus.commons import MODE_PLAYLIST, MODE_VIDEO, MODE_WEBPAGE
+
+    obj = srv.ApricusServer.__new__(srv.ApricusServer)
+    obj.policy = PlaybackPolicyEngine()
+    sent = []
+    monkeypatch.setattr(
+        "apricus.async_rpc.call", lambda name, method, args, cb: sent.append(method)
+    )
+    obj.config = {"mode": MODE_PLAYLIST}
+    assert obj.panel_prev() is True and obj.panel_next() is True
+    assert obj.panel_reload_page() is False  # not a web page
+    obj.config = {"mode": MODE_WEBPAGE}
+    assert obj.panel_reload_page() is True and obj.panel_prev() is False
+    obj.config = {"mode": MODE_VIDEO}
+    assert obj.panel_prev() is False and obj.panel_reload_page() is False
+    assert sent == ["prev_item", "next_item", "reload_page"]
+
+
+def test_panel_shuffle_saves_and_reshuffles_a_running_playlist(monkeypatch):
+    from apricus import server as srv
+    from apricus.commons import MODE_PLAYLIST, MODE_VIDEO
+
+    obj = srv.ApricusServer.__new__(srv.ApricusServer)
+    saved = []
+    reloaded = []
+    state = {"mode": MODE_PLAYLIST, "playlist_shuffle": False}
+    obj._load_config = lambda: setattr(obj, "config", dict(state))
+    obj._save_config = lambda: saved.append(dict(obj.config))
+    obj.reload = lambda: reloaded.append(True)
+    obj.panel_shuffle(True)
+    assert saved[-1]["playlist_shuffle"] is True and reloaded == [True]
+    state["mode"] = MODE_VIDEO
+    obj.panel_shuffle(False)
+    assert saved[-1]["playlist_shuffle"] is False and reloaded == [True]  # no player churn
+
+
+def test_video_player_steps_back_through_the_queue(monkeypatch):
+    from apricus.player import video_player
+
+    class Window:
+        _queue = ["a", "b", "c"]
+        _queue_index = 0
+
+    window = Window()
+    player = video_player.VideoPlayer.__new__(video_player.VideoPlayer)
+    monkeypatch.setattr(
+        video_player.VideoPlayer, "mode", property(lambda _s: video_player.MODE_PLAYLIST)
+    )
+    player.windows = {}
+    player._should_playback_start = lambda: True
+    played = []
+    player._play_queue_item = lambda *a, **k: played.append(a)
+    monkeypatch.setattr(
+        video_player, "ConfigUtil", type("C", (), {"load": lambda self: {}})
+    )  # not stopped
+    player._on_media_end(window, step=-1)
+    assert window._queue_index == 2  # wraps to the end
+    player._on_media_end(window)
+    assert window._queue_index == 0

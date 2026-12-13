@@ -241,6 +241,23 @@ assert(panel._status.text.startsWith('Paused until '), 'Timed pause shows its en
 proxy.status = {...status, recents: [{id: 1, kind: 'web', title: 'x'}]};
 proxy.changed();
 assert(!panel._recentMenu.visible && !panel._pauseMenu.visible, 'Old server hides the new menus');
+// Previous, shuffle and reload page.
+proxy.commands.length = 0;
+proxy.status = {...status, controls_version: 2, title: 'List', mode: 'MODE_PLAYLIST', volume: 40, muted: false,
+    auto_muted: false, can_next: true, can_prev: true, shuffle: true, can_interact: false, can_reload: false};
+proxy.changed();
+assert(panel._prev.visible && panel._shuffle.visible && panel._next.visible, 'Playlist shows previous, shuffle and next');
+panel._prev.click();
+assert(proxy.commands.pop()[0] === 'panel_prev', 'Previous sends panel_prev');
+assert(!panel._reload.visible, 'No reload outside web pages');
+proxy.status = {...proxy.status, can_prev: false};
+proxy.changed();
+assert(panel._prev.reactive === false, 'Previous disabled with a single item');
+proxy.status = {...status, controls_version: 2, title: 'Web', mode: 'MODE_WEBPAGE', volume: 40, muted: false,
+    auto_muted: false, can_next: false, can_prev: false, shuffle: false, can_interact: true, can_reload: true};
+proxy.changed();
+assert(panel._reload.visible && !panel._prev.visible && !panel._shuffle.visible, 'Web page shows reload only');
+print('Playlist and web extras: PASS');
 print('Recent and timed pause: PASS');
 
 panel.destroy();

@@ -611,6 +611,7 @@ class VideoPlayer(BasePlayer):
     <node>
     <interface name='io.github.fabx_dev.apricus.player'>
         <method name='next_item'/>
+        <method name='prev_item'/>
         <property name="stream_status" type="s" access="read"/>
         <property name="mode" type="s" access="read"/>
         <property name="data_source" type="a{ss}" access="readwrite"/>
@@ -1045,6 +1046,11 @@ class VideoPlayer(BasePlayer):
         for window in list(self.windows.values()):
             self._on_media_end(window)
 
+    def prev_item(self):
+        """Step every monitor queue back through the same policy-aware path."""
+        for window in list(self.windows.values()):
+            self._on_media_end(window, step=-1)
+
     def _on_selected_media_end(self, window):
         if self.mode == MODE_PLAYLIST:
             return self._on_media_end(window)
@@ -1107,8 +1113,8 @@ class VideoPlayer(BasePlayer):
         logger.info("[Stream] Next loop reads verified local cache %sx%s", *expected)
         return False
 
-    def _on_media_end(self, window):
-        """Advance the queue. Invoked on the GTK main thread via idle_add."""
+    def _on_media_end(self, window, step=1):
+        """Move the queue by ``step``. Invoked on the GTK main thread via idle_add."""
         if getattr(self, "_closing", False) or ConfigUtil().load().get("is_stopped", False):
             return False
         if self.mode != MODE_PLAYLIST:
@@ -1118,7 +1124,7 @@ class VideoPlayer(BasePlayer):
         queue = getattr(window, "_queue", [])
         if not queue:
             return False
-        window._queue_index = (window._queue_index + 1) % len(queue)
+        window._queue_index = (window._queue_index + step) % len(queue)
         monitor = next((m for m, w in self.windows.items() if w is window), None)
         if monitor is not None:
             try:

@@ -114,6 +114,8 @@ class BridgePanel:
             "resume_playback",
             "show_gui",
             "panel_next",
+            "panel_prev",
+            "panel_reload_page",
             "web_interact",
         }
     )
@@ -134,6 +136,11 @@ class BridgePanel:
             if value not in (0, 1):
                 raise ValueError("invalid mute value")
             self.server.panel_mute(bool(value))
+            return True
+        if name == "panel_shuffle":
+            if value not in (0, 1):
+                raise ValueError("invalid shuffle value")
+            self.server.panel_shuffle(bool(value))
             return True
         if name == "panel_pause_for":
             if type(value) is not int or value not in PAUSE_CHOICES:
@@ -259,6 +266,13 @@ class PanelStatus:
             "can_next": mode == MODE_PLAYLIST
             and any(isinstance(q, list) and q for q in (config.get("playlist") or {}).values())
             and policy["desired"] == "playing",
+            "can_prev": mode == MODE_PLAYLIST
+            and any(
+                isinstance(q, list) and len(q) > 1 for q in (config.get("playlist") or {}).values()
+            )
+            and policy["desired"] == "playing",
+            "shuffle": bool(config.get("playlist_shuffle", False)),
+            "can_reload": mode == MODE_WEBPAGE and policy["desired"] == "playing",
             "can_interact": mode == MODE_WEBPAGE and bool(eligible) and not eligible(),
             "desired": policy["desired"],
             "state": "stopped" if stopped else self.observed,
