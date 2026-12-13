@@ -248,6 +248,25 @@ def read_host_receipt(search_dirs=None, *, allow_stale=False):
         return None
 
 
+def extension_update_state(receipt, bundled_version):
+    """'outdated', 'current' or 'unknown' for the extension installed on the host.
+
+    Uses the version on disk (``disk_version``, what the installer copied) when
+    the receipt has it, else the version the Shell reported. The receipt's age
+    does not matter: the installed version only changes when the installer
+    runs, and the installer rewrites the receipt. An install that predates
+    version tracking has no number at all and counts as outdated.
+    """
+    if not isinstance(receipt, dict) or type(bundled_version) is not int:
+        return "unknown"
+    if receipt.get("installed") is not True:
+        return "unknown"
+    installed = receipt.get("disk_version", receipt.get("extension_version"))
+    if type(installed) is not int:
+        return "outdated"
+    return "outdated" if installed < bundled_version else "current"
+
+
 def read_metadata(search_dirs=None):
     """Parsed metadata.json of our extension, or None when unavailable."""
     path = extension_dir(search_dirs)

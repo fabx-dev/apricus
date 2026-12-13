@@ -301,42 +301,49 @@ class ControlPanel(Adw.Application):
             bundled_extension_source,
             bundled_extension_version,
             bundled_installer_path,
+            extension_update_state,
             host_export_dir,
             integration_status,
         )
 
         marker = Path(host_export_dir()) / "setup-prompt-version"
         version = str(self.version)
-        try:
-            if marker.read_text(encoding="utf-8") == version:
-                return
-        except (OSError, UnicodeError):
-            pass
         source = bundled_extension_source()
         if not source or not bundled_installer_path():
             return
         state, detail = integration_status()
         receipt = detail.get("receipt", {})
-        installed_version = receipt.get("extension_version")
-        bundled_version = bundled_extension_version(source)
+        # An update is announced at every start until it is done: a quiet
+        # stale extension is what this prompt exists to prevent. Only the
+        # first-time install offer is limited to once per app version.
         update = (
-            receipt.get("verified")
-            and not receipt.get("stale")
-            and type(installed_version) is int
-            and bundled_version is not None
-            and installed_version < bundled_version
+            extension_update_state(receipt, bundled_extension_version(source)) == "outdated"
+            and state != "incompatible"
         )
-        if state in ("incompatible", "needs_logout", "not_discovered"):
-            return
-        needs_install = state in ("not_installed", "unknown", "error") or (
-            state == "stale" and not receipt.get("installed")
+        needs_install = not update and (
+            state in ("not_installed", "unknown", "error")
+            or (state == "stale" and not receipt.get("installed"))
         )
         if not (update or needs_install):
             return
+        if needs_install:
+            try:
+                if marker.read_text(encoding="utf-8") == version:
+                    return
+            except (OSError, UnicodeError):
+                pass
 
         dialog = Adw.AlertDialog(
-            heading=_("Set up the Apricus GNOME extension"),
-            body=_("The extension keeps animated wallpapers behind your desktop icons."),
+            heading=_("Update the Apricus GNOME extension")
+            if update
+            else _("Set up the Apricus GNOME extension"),
+            body=_(
+                "A newer version of the GNOME extension is included with this Apricus. "
+                "Until it is updated, the top-bar panel and wallpaper detection may be missing "
+                "features or not work."
+            )
+            if update
+            else _("The extension keeps animated wallpapers behind your desktop icons."),
         )
         dialog.add_response("later", _("Later"))
         dialog.add_response("install", _("Update extension") if update else _("Install extension"))
@@ -348,6 +355,8 @@ class ControlPanel(Adw.Application):
                 self._select_section("settings")
                 if not self._ensure_host_commands(force=True):
                     return
+            if update:
+                return  # asked again at the next start until the update is done
             try:
                 marker.parent.mkdir(parents=True, exist_ok=True)
                 marker.write_text(version, encoding="utf-8")
@@ -4714,18 +4723,16 @@ class ControlPanel(Adw.Application):
             from apricus.gnome_shell import (
                 bundled_extension_source,
                 bundled_extension_version,
+                extension_update_state,
                 integration_status,
             )
 
             source = bundled_extension_source()
             bundled = bundled_extension_version(source) if source else None
             receipt = integration_status()[1].get("receipt") or {}
-            installed = receipt.get("extension_version")
+            return extension_update_state(receipt, bundled)
         except Exception:  # noqa: BLE001 - detection must never break settings
             return "unknown"
-        if type(installed) is not int or bundled is None:
-            return "unknown"
-        return "outdated" if installed < bundled else "current"
 
     def _refresh_host_install_rows(self, state):
         """Show only the host step that applies, and only inside a sandbox."""

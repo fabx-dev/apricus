@@ -2848,6 +2848,9 @@ def host_install_rows_guide_sandbox_setup():
     fake_shell.host_verify_command = lambda path: "bash /tmp/x/install.sh --check"
     fake_shell.bundled_extension_source = lambda *a, **k: "/tmp/src"
     fake_shell.bundled_extension_version = lambda source: 8
+    from apricus.gnome_shell import extension_update_state
+
+    fake_shell.extension_update_state = extension_update_state
     old_mod = sys.modules.get("apricus.gnome_shell")
     sys.modules["apricus.gnome_shell"] = fake_shell
     try:
@@ -2910,12 +2913,12 @@ def host_install_rows_guide_sandbox_setup():
             obj._refresh_integration_row()
             assert states["run:visible"] is False and states["login:visible"] is True
             # Done and proven current: the guided rows get out of the way.
-            states["status"] = ("active", {"receipt": {"extension_version": 8}})
+            states["status"] = ("active", {"receipt": {"installed": True, "extension_version": 8}})
             obj._refresh_integration_row()
             assert states["run:visible"] is False
             assert states["login:visible"] is False
             # Active but older than the bundled one: the update is offered.
-            states["status"] = ("active", {"receipt": {"extension_version": 6}})
+            states["status"] = ("active", {"receipt": {"installed": True, "extension_version": 6}})
             obj._refresh_integration_row()
             assert states["run:visible"] is True
             assert states["run:title"].startswith("Update available")
@@ -3041,12 +3044,28 @@ def extension_setup_prompt_remembers_app_version():
         assert dialog.call_count == 1
 
         panel.version = "2.1.2"
-        status.return_value = ("active", {"receipt": {"verified": True, "extension_version": 2}})
+        status.return_value = ("active", {"receipt": {"installed": True, "verified": True, "extension_version": 2}})
         show(panel)
         assert dialog.call_count == 2
         dialog.return_value.add_response.assert_called_with("install", "Update extension")
         dialog.return_value.connect.call_args.args[1](None, "later")
-        assert marker.read_text() == "2.1.2"
+        assert marker.read_text() == "2.1.1"  # an update never writes the once-per-version marker
+
+        # An update is announced at every start until it is done, even after
+        # "Later", with an old receipt, and in the same app version.
+        old = {"installed": True, "extension_version": 2, "stale": True, "verified": True}
+        status.return_value = ("stale", {"receipt": old})
+        calls = dialog.call_count
+        show(panel)
+        show(panel)
+        assert dialog.call_count == calls + 2
+        assert "Update" in dialog.call_args.kwargs["heading"]
+        dialog.return_value.connect.call_args.args[1](None, "later")
+        assert marker.read_text() == "2.1.1"
+        # Just updated on disk (the Shell still reports the old one): no nagging.
+        status.return_value = ("needs_logout", {"receipt": {**old, "disk_version": 3}})
+        show(panel)
+        assert dialog.call_count == calls + 2
 
 
 @check
@@ -3964,8 +3983,11 @@ def _run(check):
     # No display needed: no widget is ever instantiated.
     env.pop("DISPLAY", None)
     env.pop("WAYLAND_DISPLAY", None)
+    # The driver goes over stdin: as a ``-c`` argument it hit Linux's 128 KiB
+    # limit for one argument (E2BIG) as soon as the checks grew.
     proc = subprocess.run(
-        [sys.executable, "-c", DRIVER, check],
+        [sys.executable, "-", check],
+        input=DRIVER,
         capture_output=True,
         text=True,
         cwd=str(ROOT),
@@ -4057,8 +4079,11 @@ def _run_display(check):
     env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
     # No cache override here: a fresh XDG_CACHE_HOME forces fontconfig/Mesa to
     # rebuild their caches for every GTK subprocess (minutes, not seconds).
+    # The driver goes over stdin: as a ``-c`` argument it hit Linux's 128 KiB
+    # limit for one argument (E2BIG) as soon as the checks grew.
     proc = subprocess.run(
-        [sys.executable, "-c", DRIVER, check],
+        [sys.executable, "-", check],
+        input=DRIVER,
         capture_output=True,
         text=True,
         cwd=str(ROOT),

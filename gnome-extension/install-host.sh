@@ -144,6 +144,12 @@ fi
 
 fi
 
+if [ "$CHECK" -eq 0 ] && command -v gsettings >/dev/null 2>&1 \
+    && [ "$(gsettings get org.gnome.shell disable-user-extensions 2>/dev/null || true)" = "true" ]; then
+    echo "WARNING: GNOME is set to ignore all user extensions, so Apricus's will not load." >&2
+    echo "Turn them back on with: gsettings set org.gnome.shell disable-user-extensions false" >&2
+fi
+
 # Host-verified status receipt for sandboxed Apricus (Snap/Flatpak cannot
 # see ~/.local and cannot query the Shell over D-Bus, so Settings can
 # never confirm Active by itself). Written next to the ZIP only in
@@ -177,6 +183,14 @@ if [ -n "$ZIP" ]; then
             fi
         fi
     fi
+    # Version copied to disk (the Shell keeps reporting the old one until the
+    # next login) and whether GNOME ignores every user extension.
+    _disk_version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' \
+        "$DEST_DIR/metadata.json" 2>/dev/null | head -n 1)" || _disk_version=""
+    _user_ext_disabled=false
+    if [ "$(gsettings get org.gnome.shell disable-user-extensions 2>/dev/null || true)" = "true" ]; then
+        _user_ext_disabled=true
+    fi
     _bool() { if [ "$1" -eq 1 ]; then printf 'true'; else printf 'false'; fi; }
     _now="$(date +%s)"
     {
@@ -187,6 +201,10 @@ if [ -n "$ZIP" ]; then
         printf '  "loaded": %s,\n' "$(_bool "$_loaded")"
         printf '  "verified": %s,\n' "$_verified"
         printf '  "state": "%s",\n' "$_state"
+        if [ -n "$_disk_version" ]; then
+            printf '  "disk_version": %s,\n' "$_disk_version"
+        fi
+        printf '  "user_extensions_disabled": %s,\n' "$_user_ext_disabled"
         if [ -n "$_extension_version" ]; then
             printf '  "extension_version": %s,\n' "$_extension_version"
         fi

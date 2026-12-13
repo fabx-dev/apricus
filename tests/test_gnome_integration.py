@@ -655,6 +655,11 @@ def test_host_zip_and_installer_roundtrip(tmp_path, guided_export):
     assert data["uuid"] == EXTENSION_UUID and data["installed"] is True
     assert isinstance(data["enabled"], bool) and isinstance(data["loaded"], bool)
     assert abs(__import__("time").time() - data["checked_at"]) < 300
+    # The version copied to disk is recorded apart from the one the Shell reports
+    # (which stays old until the next login), and so is GNOME's global switch.
+    on_disk = json.loads((installed / "metadata.json").read_text(encoding="utf-8"))["version"]
+    assert data["disk_version"] == on_disk
+    assert isinstance(data["user_extensions_disabled"], bool)
     # Re-running over an existing install (the update flow) is idempotent.
     proc = subprocess.run(
         ["bash", installer, "--zip", str(out_zip)],
@@ -1120,3 +1125,16 @@ def test_installer_reports_when_it_cannot_enable(tmp_path):
     out = _run_enable(tmp_path, bin_dir)
     assert "could not be enabled automatically" in out
     assert "gnome-extensions enable" in out
+
+
+def test_extension_update_state_uses_disk_version_and_ignores_age():
+    from apricus.gnome_shell import extension_update_state as state
+
+    base = {"installed": True, "verified": True, "stale": True}
+    assert state({**base, "extension_version": 9}, 11) == "outdated"  # age is irrelevant
+    assert state({**base, "extension_version": 11}, 11) == "current"
+    assert state({**base, "extension_version": 9, "disk_version": 11}, 11) == "current"
+    assert state({**base, "extension_version": 11, "disk_version": 9}, 11) == "outdated"
+    assert state({**base}, 11) == "outdated"  # installed before versions were recorded
+    assert state({"installed": False}, 11) == "unknown"
+    assert state(None, 11) == "unknown" and state({**base}, None) == "unknown"
