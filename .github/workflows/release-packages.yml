@@ -137,7 +137,7 @@ jobs:
         run: |
           VERSION="$(sed -n "s/.*version:[[:space:]]*'\([^']*\)'.*/\1/p" meson.build | head -n1)"
           mkdir -p dist
-          flatpak run --user org.flatpak.Builder --user --force-clean --disable-rofiles-fuse \
+          flatpak run --user org.flatpak.Builder --user --install-deps-from=flathub --force-clean --disable-rofiles-fuse \
             --repo=flatpak-repo build-flatpak-ci pkgs/flatpak/io.github.fabx_dev.Apricus.json
           flatpak build-bundle flatpak-repo "dist/apricus-${VERSION}.flatpak" io.github.fabx_dev.Apricus
           flatpak build-bundle --runtime flatpak-repo "dist/apricus-locale.flatpak" io.github.fabx_dev.Apricus.Locale
