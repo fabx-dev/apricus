@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: apricus 2.0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 19:07+0100\n"
+"POT-Creation-Date: 2026-12-13 19:33+0100\n"
 "PO-Revision-Date: 2026-10-15 23:55+0200\n"
 "Last-Translator: fabx-dev <https://github.com/fabx-dev>\n"
 "Language-Team: Japanese\n"
@@ -256,7 +256,7 @@ msgstr ""
 "さい。"
 
 #: src/apricus/gui/gtk4app.py:977 src/apricus/gui/gtk4app.py:4429
-#: src/apricus/gui/gtk4app.py:5001
+#: src/apricus/gui/gtk4app.py:5038
 msgid "OK"
 msgstr "OK"
 
@@ -979,7 +979,7 @@ msgstr "アイコンを動画の前面に保つ"
 msgid "Check again"
 msgstr "再確認"
 
-#: src/apricus/gui/gtk4app.py:4521 src/apricus/gui/gtk4app.py:4727
+#: src/apricus/gui/gtk4app.py:4521 src/apricus/gui/gtk4app.py:4746
 msgid "1. Open a terminal and run this command"
 msgstr "1. ターミナルを開いて、次のコマンドを実行します"
 
@@ -987,11 +987,12 @@ msgstr "1. ターミナルを開いて、次のコマンドを実行します"
 msgid "Copy"
 msgstr "コピー"
 
-#: src/apricus/gui/gtk4app.py:4529 src/apricus/gui/gtk4app.py:4719
+#: src/apricus/gui/gtk4app.py:4529 src/apricus/gui/gtk4app.py:4738
+#: src/apricus/gui/gtk4app.py:4781
 msgid "2. Log out and back in"
 msgstr "2. ログアウトして、もう一度ログインします"
 
-#: src/apricus/gui/gtk4app.py:4531 src/apricus/gui/gtk4app.py:4720
+#: src/apricus/gui/gtk4app.py:4531 src/apricus/gui/gtk4app.py:4739
 msgid "Apricus detects the extension and turns it on by itself."
 msgstr "Apricus が拡張機能を検出して自動的に有効にします。"
 
@@ -1019,7 +1020,7 @@ msgstr "設定ファイルを開く"
 msgid "Open"
 msgstr "開く"
 
-#: src/apricus/gui/gtk4app.py:4578 src/apricus/gui/gtk4app.py:4991
+#: src/apricus/gui/gtk4app.py:4578 src/apricus/gui/gtk4app.py:5028
 msgid "Keyboard and mouse shortcuts"
 msgstr "キーボードとマウスの操作"
 
@@ -1126,47 +1127,59 @@ msgstr "取り込んだ壁紙ウィンドウ数: {count}"
 msgid "Last host check: {time}"
 msgstr "ホストの最終確認: {time}"
 
-#: src/apricus/gui/gtk4app.py:4733
+#: src/apricus/gui/gtk4app.py:4752
 msgid "Reinstall: open a terminal and run this command"
 msgstr "再インストール: ターミナルを開いて次のコマンドを実行します"
 
-#: src/apricus/gui/gtk4app.py:4738
+#: src/apricus/gui/gtk4app.py:4757
 msgid "Check: open a terminal and run this command"
 msgstr "確認: ターミナルを開いて次のコマンドを実行します"
 
-#: src/apricus/gui/gtk4app.py:4740
+#: src/apricus/gui/gtk4app.py:4759
 msgid "Turn it on: open a terminal and run this command"
 msgstr "有効化: ターミナルを開いて次のコマンドを実行します"
 
-#: src/apricus/gui/gtk4app.py:4744
+#: src/apricus/gui/gtk4app.py:4763
 msgid "Log out and back in"
 msgstr "ログアウトして、もう一度ログインします"
 
-#: src/apricus/gui/gtk4app.py:4745
+#: src/apricus/gui/gtk4app.py:4764
 msgid "The extension is installed; GNOME loads it at your next login."
 msgstr ""
 "拡張機能はインストール済みです。次回ログイン時に GNOME が読み込みます。"
 
-#: src/apricus/gui/gtk4app.py:4762
+#: src/apricus/gui/gtk4app.py:4773
+msgid "Update available: open a terminal and run this command"
+msgstr "アップデートがあります: ターミナルを開いてこのコマンドを実行してください"
+
+#: src/apricus/gui/gtk4app.py:4775
+msgid "Update the extension: open a terminal and run this command"
+msgstr "拡張機能を更新: ターミナルを開いてこのコマンドを実行してください"
+
+#: src/apricus/gui/gtk4app.py:4782
+msgid "GNOME loads the new version at your next login."
+msgstr "新しいバージョンは次回のログイン時に GNOME が読み込みます。"
+
+#: src/apricus/gui/gtk4app.py:4799
 #, python-brace-format
 msgid "Could not prepare the installation files ({err})"
 msgstr "インストール用ファイルを準備できませんでした（{err}）"
 
 #. noqa: BLE001 - clipboard best effort
-#: src/apricus/gui/gtk4app.py:4811
+#: src/apricus/gui/gtk4app.py:4848
 #, python-brace-format
 msgid "Could not copy ({err})"
 msgstr "コピーできませんでした（{err}）"
 
-#: src/apricus/gui/gtk4app.py:4813
+#: src/apricus/gui/gtk4app.py:4850
 msgid "Command copied"
 msgstr "コマンドをコピーしました"
 
-#: src/apricus/gui/gtk4app.py:4819
+#: src/apricus/gui/gtk4app.py:4856
 msgid "Status updated"
 msgstr "状態を更新しました"
 
-#: src/apricus/gui/gtk4app.py:4849
+#: src/apricus/gui/gtk4app.py:4886
 #, python-brace-format
 msgid ""
 "Could not switch automatically; run on the host: gnome-extensions {action} "
@@ -1175,69 +1188,71 @@ msgstr ""
 "自動で切り替えできませんでした。ホストで実行してください: gnome-extensions "
 "{action} {uuid}"
 
-#: src/apricus/gui/gtk4app.py:4853
+#: src/apricus/gui/gtk4app.py:4890
 msgid "Integration disabled — using basic stacking"
 msgstr "統合を無効にしました — 基本的な重なり順を使用します"
 
-#: src/apricus/gui/gtk4app.py:4874
+#: src/apricus/gui/gtk4app.py:4911
 msgid "Wallpaper service starts at login"
 msgstr "ログイン時に壁紙サービスが起動します"
 
-#: src/apricus/gui/gtk4app.py:4876
+#: src/apricus/gui/gtk4app.py:4913
 msgid "Starts only the wallpaper service at login"
 msgstr "ログイン時に壁紙サービスのみを起動します"
 
-#: src/apricus/gui/gtk4app.py:4889 src/apricus/gui/gtk4app.py:4900
+#: src/apricus/gui/gtk4app.py:4926 src/apricus/gui/gtk4app.py:4937
 msgid "Could not change the startup setting."
 msgstr "自動起動の設定を変更できませんでした。"
 
-#: src/apricus/gui/gtk4app.py:4903
+#: src/apricus/gui/gtk4app.py:4940
 msgid "Startup enabled"
 msgstr "自動起動を有効にしました"
 
-#: src/apricus/gui/gtk4app.py:4903
+#: src/apricus/gui/gtk4app.py:4940
 msgid "Startup disabled"
 msgstr "自動起動を無効にしました"
 
-#: src/apricus/gui/gtk4app.py:4933
+#: src/apricus/gui/gtk4app.py:4970
 msgid "Requires GNOME on Wayland"
 msgstr "Wayland では GNOME が必要です"
 
-#: src/apricus/gui/gtk4app.py:4935
+#: src/apricus/gui/gtk4app.py:4972
 msgid "Window policies are not available in Snap on Wayland"
 msgstr "Wayland 上の Snap ではウィンドウに応じた再生制御は利用できません"
 
-#: src/apricus/gui/gtk4app.py:4938
+#: src/apricus/gui/gtk4app.py:4975
 msgid "Window-state access has not been verified in Flatpak"
 msgstr "Flatpak ではウィンドウ状態へのアクセスが確認されていません"
 
-#: src/apricus/gui/gtk4app.py:4941
+#: src/apricus/gui/gtk4app.py:4978
 msgid "Requires the Apricus GNOME extension on Wayland"
 msgstr "Wayland では Apricus の GNOME 拡張機能が必要です"
 
-#: src/apricus/gui/gtk4app.py:4977
+#: src/apricus/gui/gtk4app.py:5014
 msgid "No video playing — static wallpaper will apply to the next video"
 msgstr "再生中の動画がありません — 次の動画に静止画の壁紙が適用されます"
 
-#: src/apricus/gui/gtk4app.py:4979
+#: src/apricus/gui/gtk4app.py:5016
 msgid "Preparing static wallpaper…"
 msgstr "静止画の壁紙を準備しています…"
 
-#: src/apricus/gui/gtk4app.py:4987
+#: src/apricus/gui/gtk4app.py:5024
 msgid "Could not open the configuration file."
 msgstr "設定ファイルを開けませんでした。"
 
-#: src/apricus/gui/gtk4app.py:4994
+#: src/apricus/gui/gtk4app.py:5031
 msgid ""
 "Library: click selects a video; Ctrl+click or Shift+click selects more than "
 "one; double-click applies it.\n"
 "Playlist: drag a row or press Alt+Up / Alt+Down to reorder.\n"
 "Ctrl+R rescans the library folder."
-msgstr "ライブラリ: クリックで動画を選択、Ctrl+クリックまたは Shift+クリックで複数選択、ダブルクリックで適用します。\n"
+msgstr ""
+"ライブラリ: クリックで動画を選択、Ctrl+クリックまたは Shift+クリックで複数選"
+"択、ダブルクリックで適用します。\n"
 "プレイリスト: 行をドラッグするか Alt+↑ / Alt+↓ で並べ替えます。\n"
 "Ctrl+R でライブラリのフォルダーを再スキャンします。"
 
-#: src/apricus/gui/gtk4app.py:5248
+#: src/apricus/gui/gtk4app.py:5285
 msgid "Could not change wallpaper playback."
 msgstr "壁紙の再生状態を変更できませんでした。"
 

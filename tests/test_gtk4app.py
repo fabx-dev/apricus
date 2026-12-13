@@ -2832,6 +2832,8 @@ def host_install_rows_guide_sandbox_setup():
     fake_shell.integration_status = lambda: states["status"]
     fake_shell.prepare_host_install = _prepare
     fake_shell.host_verify_command = lambda path: "bash /tmp/x/install.sh --check"
+    fake_shell.bundled_extension_source = lambda *a, **k: "/tmp/src"
+    fake_shell.bundled_extension_version = lambda source: 8
     old_mod = sys.modules.get("apricus.gnome_shell")
     sys.modules["apricus.gnome_shell"] = fake_shell
     try:
@@ -2893,11 +2895,23 @@ def host_install_rows_guide_sandbox_setup():
             states["status"] = ("not_discovered", {})
             obj._refresh_integration_row()
             assert states["run:visible"] is False and states["login:visible"] is True
-            # Done: the guided rows get out of the way.
-            states["status"] = ("active", {})
+            # Done and proven current: the guided rows get out of the way.
+            states["status"] = ("active", {"receipt": {"extension_version": 8}})
             obj._refresh_integration_row()
             assert states["run:visible"] is False
             assert states["login:visible"] is False
+            # Active but older than the bundled one: the update is offered.
+            states["status"] = ("active", {"receipt": {"extension_version": 6}})
+            obj._refresh_integration_row()
+            assert states["run:visible"] is True
+            assert states["run:title"].startswith("Update available")
+            assert states["run"].endswith("--enable")
+            assert states["login:visible"] is True
+            # Active, version unknown (no receipt): keep the command reachable.
+            states["status"] = ("active", {})
+            obj._refresh_integration_row()
+            assert states["run:visible"] is True
+            assert states["run:title"].startswith("Update the extension")
             # No inline shell command is left in the status line any more.
             assert "gnome-extensions" not in states["statusline"]
             # Copy without a display reports the failure instead of crashing.
