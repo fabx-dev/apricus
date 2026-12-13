@@ -117,6 +117,27 @@ def N_(message):
     return message
 
 
+class _QueueRowRef:
+    """Stands in for a list item: position and item of one playlist row."""
+
+    def __init__(self, row, store):
+        self._row = row
+        self._store = store
+
+    def get_position(self):
+        index = self._row.get_index()
+        return Gtk.INVALID_LIST_POSITION if index < 0 else index
+
+    def get_item(self):
+        index = self._row.get_index()
+        if 0 <= index < self._store.get_n_items():
+            return self._store.get_item(index)
+        return None
+
+    def get_child(self):
+        return self._row
+
+
 class _RowSubtitle:
     """Lets code that sets plain label text drive an Adw.ActionRow subtitle."""
 
@@ -177,6 +198,7 @@ class ControlPanel(Adw.Application):
         self.toasts = None
         self.config = ConfigUtil().load()
         self.playlist_paths = list((self.config.get("playlist") or {}).get("Default", []))
+        self._applied_paths = list(self.playlist_paths)
 
     def do_startup(self):
         Adw.Application.do_startup(self)
@@ -937,8 +959,9 @@ class ControlPanel(Adw.Application):
             server.playlist(self.playlist_paths, "all")
         self.config = ConfigUtil().load()
         self.playlist_paths = list((self.config.get(CONFIG_KEY_PLAYLIST) or {}).get("Default", []))
+        self._applied_paths = list(self.playlist_paths)
         self._refresh_all()
-        self._toast(f"Playlist applied — {len(self.playlist_paths)} videos in queue")
+        self._toast(_("Playlist applied — {n} videos in queue").format(n=len(self.playlist_paths)))
 
     def on_library_add(self, *_args):
         paths = self._lib_selected_paths(self.video_selection, self.video_store)
@@ -994,50 +1017,98 @@ class ControlPanel(Adw.Application):
     def _playlist_page(self):
         from apricus.gui.gtk4lib import VideoItem
 
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        box.set_margin_top(16)
-        box.set_margin_bottom(16)
-        box.set_margin_start(16)
-        box.set_margin_end(16)
-        self.playlist_status = Gtk.Label(label="")
-        self.playlist_status.set_xalign(0)
-        box.append(self.playlist_status)
-        scrolled = Gtk.ScrolledWindow()
-        scrolled.set_vexpand(True)
-        scrolled.set_hexpand(True)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        body.set_size_request(self.PAGE_MIN_WIDTH, -1)
+        body.set_margin_top(24)
+        body.set_margin_bottom(24)
+        body.set_margin_start(24)
+        body.set_margin_end(24)
+        hero, _refs = self._build_hero(
+            "view-list-symbolic",
+            _("Playlist"),
+            _("Videos play one after another, without sound"),
+        )
+        body.append(hero)
         self.queue_store = Gio.ListStore.new(VideoItem)
         self.queue_selection = Gtk.SingleSelection.new(self.queue_store)
         self.queue_selection.set_autoselect(False)
         self.queue_selection.set_can_unselect(True)
-        listview = Gtk.ListView(model=self.queue_selection, factory=self._queue_factory())
-        scrolled.set_child(listview)
-        box.append(scrolled)
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        row.set_halign(Gtk.Align.FILL)
-        apply_btn = Gtk.Button(label=_("Apply playlist"))
-        apply_btn.add_css_class("suggested-action")
-        apply_btn.set_tooltip_text(_("Apply current order to playback"))
-        apply_btn.connect("clicked", self.on_playlist_apply)
-        row.append(apply_btn)
-        spacer = Gtk.Box()
-        spacer.set_hexpand(True)
-        row.append(spacer)
-        self.shuffle_check = Gtk.ToggleButton(label=_("Shuffle"))
+        self.queue_group = Adw.PreferencesGroup()
+        self.queue_group.set_title(_("Queue"))
+        tools = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        shuffle_label = Gtk.Label(label=_("Shuffle"))
+        shuffle_label.set_valign(Gtk.Align.CENTER)
+        self.shuffle_check = Gtk.Switch()
+        self.shuffle_check.set_valign(Gtk.Align.CENTER)
+        self.shuffle_check.set_active(bool(self.config.get("playlist_shuffle", False)))
         self.shuffle_check.set_tooltip_text(_("Shuffle playlist order randomly"))
-        self.shuffle_check.connect("toggled", self.on_shuffle_toggled)
-        rm_btn = Gtk.Button(label=_("Remove selected"))
-        rm_btn.set_tooltip_text(_("Remove the selected video from the playlist"))
-        rm_btn.connect("clicked", self.on_queue_remove)
-        self.queue_remove_btn = rm_btn
+        self.shuffle_check.connect("notify::active", lambda sw, _p: self.on_shuffle_toggled(sw))
+        tools.append(shuffle_label)
+        tools.append(self.shuffle_check)
         clear_btn = Gtk.Button(label=_("Clear"))
+        clear_btn.add_css_class("flat")
         clear_btn.add_css_class("destructive-action")
         clear_btn.set_tooltip_text(_("Remove all videos from the playlist"))
         clear_btn.connect("clicked", self.on_queue_clear)
         self.queue_clear_btn = clear_btn
-        for w in (self.shuffle_check, rm_btn, clear_btn):
-            row.append(w)
+        tools.append(clear_btn)
+        self.queue_group.set_header_suffix(tools)
+        self.queue_list = Gtk.ListBox()
+        self.queue_list.add_css_class("boxed-list")
+        self.queue_list.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self.queue_list.bind_model(self.queue_store, self._queue_row)
+        self.queue_list.connect("row-selected", self._on_queue_row_selected)
         self.queue_selection.connect("selection-changed", self._on_queue_selection)
-        box.append(row)
+        self.queue_group.add(self.queue_list)
+        body.append(self.queue_group)
+        self.queue_empty = Adw.StatusPage()
+        self.queue_empty.set_icon_name("view-list-symbolic")
+        self.queue_empty.add_css_class("compact")
+        self.queue_empty.set_title(_("The playlist is empty"))
+        self.queue_empty.set_description(
+            _("Add videos from the library and you will see them here.")
+        )
+        open_lib_btn = Gtk.Button(label=_("Open library"))
+        open_lib_btn.add_css_class("suggested-action")
+        open_lib_btn.set_halign(Gtk.Align.CENTER)
+        open_lib_btn.connect("clicked", lambda *_a: self.stack.set_visible_child_name("library"))
+        self.queue_empty.set_child(open_lib_btn)
+        body.append(self.queue_empty)
+        body_clamp = Adw.Clamp()
+        body_clamp.set_maximum_size(700)
+        body_clamp.set_tightening_threshold(700)
+        body_clamp.set_child(body)
+        outer.append(self._scroll_page(body_clamp))
+        self.queue_bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.queue_bar.append(Gtk.Separator())
+        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        bar.set_hexpand(True)
+        bar.set_margin_top(12)
+        bar.set_margin_bottom(12)
+        bar.set_margin_start(24)
+        bar.set_margin_end(24)
+        self.playlist_status = Gtk.Label(label="")
+        self.playlist_status.set_xalign(0)
+        bar.append(self.playlist_status)
+        self.queue_pending_label = Gtk.Label(label="")
+        self.queue_pending_label.set_xalign(0)
+        bar.append(self.queue_pending_label)
+        spacer = Gtk.Box()
+        spacer.set_hexpand(True)
+        bar.append(spacer)
+        apply_btn = Gtk.Button(label=_("Apply playlist"))
+        apply_btn.add_css_class("suggested-action")
+        apply_btn.set_tooltip_text(_("Apply current order to playback"))
+        apply_btn.connect("clicked", self.on_playlist_apply)
+        self.queue_apply_btn = apply_btn
+        bar.append(apply_btn)
+        bar_clamp = Adw.Clamp()
+        bar_clamp.set_maximum_size(700)
+        bar_clamp.set_tightening_threshold(700)
+        bar_clamp.set_child(bar)
+        self.queue_bar.append(bar_clamp)
+        outer.append(self.queue_bar)
         alt_up = Gtk.Shortcut.new(
             Gtk.KeyvalTrigger.new(Gdk.KEY_Up, Gdk.ModifierType.ALT_MASK),
             Gtk.CallbackAction.new(lambda *_a: (self._move_selected(-1), True)),
@@ -1049,106 +1120,82 @@ class ControlPanel(Adw.Application):
         queue_shortcuts = Gtk.ShortcutController()
         queue_shortcuts.add_shortcut(alt_up)
         queue_shortcuts.add_shortcut(alt_down)
-        box.add_controller(queue_shortcuts)
+        outer.add_controller(queue_shortcuts)
         self._update_queue_actions()
-        return box
+        return outer
 
-    def _queue_factory(self):
-        from apricus.gui.gtk4lib import VideoItem, load_texture_async  # noqa: F401 (type reference)
+    def _queue_row(self, video):
+        """One playlist row. The row handle mimics a list item so the per-row
+        handlers below (position, move, remove, drag and drop) are shared."""
+        from apricus.gui.gtk4lib import load_texture_async
 
-        factory = Gtk.SignalListItemFactory()
-
-        def _setup(_factory, item):
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-            num = Gtk.Label()
-            num.set_width_chars(3)
-            thumb = Gtk.Picture()
-            thumb.set_size_request(96, 54)
-            thumb.set_can_shrink(True)
-            name = Gtk.Label()
-            name.set_xalign(0)
-            name.set_hexpand(True)
-            from gi.repository import Pango
-
-            name.set_ellipsize(Pango.EllipsizeMode.END)
-            row.append(num)
-            row.append(thumb)
-            row.append(name)
-            for icon_name, tooltip, handler in (
-                ("go-up-symbolic", "Move up", self._on_queue_row_up),
-                ("go-down-symbolic", "Move down", self._on_queue_row_down),
-                ("user-trash-symbolic", "Remove", self._on_queue_row_remove),
-            ):
-                btn = Gtk.Button()
-                btn.set_icon_name(icon_name)
-                btn.set_tooltip_text(tooltip)
-                btn.set_valign(Gtk.Align.CENTER)
-                btn.connect("clicked", handler, item)
-                row.append(btn)
-            more_btn = Gtk.MenuButton()
-            more_btn.set_icon_name("view-more-symbolic")
-            more_btn.set_tooltip_text(_("More actions"))
-            more_btn.set_valign(Gtk.Align.CENTER)
-            more_menu = Gtk.Popover()
-            more_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-            for label, tip, handler in (
-                ("Move to top", "Move to the first position", self._on_queue_row_top),
-                ("Move to bottom", "Move to the last position", self._on_queue_row_bottom),
-                (
-                    "Show in folder",
-                    "Open the containing folder in the file manager",
-                    self._on_queue_row_show_in_folder,
-                ),
-                ("Remove", "Remove from the playlist", self._on_queue_row_remove),
-            ):
-                entry = Gtk.Button(label=label)
-                entry.add_css_class("flat")
-                entry.set_tooltip_text(tip)
-                entry.connect(
-                    "clicked",
-                    lambda *_a, h=handler: (more_menu.popdown(), h(None, item)),
-                )
-                more_box.append(entry)
-            more_menu.set_child(more_box)
-            more_btn.set_popover(more_menu)
-            row.append(more_btn)
-            drag = Gtk.DragSource.new()
-            drag.set_actions(Gdk.DragAction.MOVE)
-            drag.connect("prepare", self._on_queue_drag_prepare, item)
-            drag.connect("drag-end", self._on_queue_drag_end)
-            row.add_controller(drag)
-            drop = Gtk.DropTarget.new(str, Gdk.DragAction.MOVE)
-            drop.connect("drop", self._on_queue_row_drop, item)
-            row.add_controller(drop)
-            item.set_child(row)
-            item._num = num
-            item._thumb = thumb
-            item._name = name
-            item._bound_path = None
-
-        def _bind(_factory, item):
-            video = item.get_item()
-            if video is None:
-                return
-            pos = item.get_position()
-            item._num.set_text("" if pos == Gtk.INVALID_LIST_POSITION else str(pos + 1))
-            item._name.set_text(video.name)
-            item._bound_path = video.path
-            if video.texture is not None:
-                item._thumb.set_paintable(video.texture)
-                return
-            item._thumb.set_paintable(None)
+        row = Adw.ActionRow()
+        row.set_title(GLib.markup_escape_text(video.name))
+        folder = os.path.basename(os.path.dirname(video.path))
+        row.set_subtitle(GLib.markup_escape_text(folder))
+        thumb = Gtk.Picture()
+        thumb.set_size_request(96, 54)
+        thumb.set_can_shrink(True)
+        thumb.set_content_fit(Gtk.ContentFit.COVER)
+        frame = Gtk.Frame()
+        frame.set_child(thumb)
+        frame.set_valign(Gtk.Align.CENTER)
+        frame.set_overflow(Gtk.Overflow.HIDDEN)
+        row.add_prefix(frame)
+        row.add_prefix(Gtk.Image.new_from_icon_name("list-drag-handle-symbolic"))
+        if video.texture is not None:
+            thumb.set_paintable(video.texture)
+        else:
 
             def _paint(texture):
-                if item._bound_path != video.path:
-                    return
-                item._thumb.set_paintable(texture)
+                if row.get_parent() is not None:
+                    thumb.set_paintable(texture)
 
             load_texture_async(video, _paint)
+        ref = _QueueRowRef(row, self.queue_store)
+        trash = Gtk.Button(icon_name="user-trash-symbolic")
+        trash.add_css_class("flat")
+        trash.set_valign(Gtk.Align.CENTER)
+        trash.set_tooltip_text(_("Remove from the playlist"))
+        trash.connect("clicked", self._on_queue_row_remove, ref)
+        row.add_suffix(trash)
+        more_btn = Gtk.MenuButton(icon_name="view-more-symbolic")
+        more_btn.add_css_class("flat")
+        more_btn.set_valign(Gtk.Align.CENTER)
+        more_btn.set_tooltip_text(_("More actions"))
+        more_menu = Gtk.Popover()
+        more_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        for label, handler in (
+            (_("Move up"), self._on_queue_row_up),
+            (_("Move down"), self._on_queue_row_down),
+            (_("Move to top"), self._on_queue_row_top),
+            (_("Move to bottom"), self._on_queue_row_bottom),
+            (_("Show in folder"), self._on_queue_row_show_in_folder),
+        ):
+            entry = Gtk.Button(label=label)
+            entry.add_css_class("flat")
+            entry.connect(
+                "clicked",
+                lambda *_a, h=handler: (more_menu.popdown(), h(None, ref)),
+            )
+            more_box.append(entry)
+        more_menu.set_child(more_box)
+        more_btn.set_popover(more_menu)
+        row.add_suffix(more_btn)
+        drag = Gtk.DragSource.new()
+        drag.set_actions(Gdk.DragAction.MOVE)
+        drag.connect("prepare", self._on_queue_drag_prepare, ref)
+        drag.connect("drag-end", self._on_queue_drag_end)
+        row.add_controller(drag)
+        drop = Gtk.DropTarget.new(str, Gdk.DragAction.MOVE)
+        drop.connect("drop", self._on_queue_row_drop, ref)
+        row.add_controller(drop)
+        return row
 
-        factory.connect("setup", _setup)
-        factory.connect("bind", _bind)
-        return factory
+    def _on_queue_row_selected(self, _listbox, row):
+        index = row.get_index() if row is not None else Gtk.INVALID_LIST_POSITION
+        if index != self.queue_selection.get_selected():
+            self.queue_selection.set_selected(index)
 
     def _queue_row_position(self, list_item):
         """Validate a per-row action target; None when the row is stale."""
@@ -1295,7 +1342,7 @@ class ControlPanel(Adw.Application):
         self._refresh_playlist_status()
         self._update_queue_actions()
         self._toast_with_undo(
-            f"Removed {os.path.basename(path)}",
+            _("Removed {name}").format(name=os.path.basename(path)),
             lambda: self._undo_remove(idx, path),
         )
 
@@ -1345,6 +1392,20 @@ class ControlPanel(Adw.Application):
         self._toast(_("Playlist cleared"))
 
     def _on_queue_selection(self, *_args):
+        listbox = getattr(self, "queue_list", None)
+        if listbox is not None:
+            selected = self.queue_selection.get_selected()
+            row = (
+                None
+                if selected == Gtk.INVALID_LIST_POSITION
+                else listbox.get_row_at_index(selected)
+            )
+            current = listbox.get_selected_row()
+            if row is not current:
+                if row is None:
+                    listbox.unselect_all()
+                else:
+                    listbox.select_row(row)
         self._update_queue_actions()
 
     def _update_queue_actions(self):
@@ -1363,19 +1424,48 @@ class ControlPanel(Adw.Application):
 
         ConfigUtil().save(self.config)
 
+    def _queue_pending(self):
+        """True when the edited queue differs from what is applied."""
+        applied = getattr(self, "_applied_paths", None)
+        return applied is not None and list(self.playlist_paths) != list(applied)
+
     def _refresh_playlist_status(self, server=_UNSET, mode=None):
         n = len(self.playlist_paths)
         if mode is None:
             if server is _UNSET:
                 server = self._server()
             mode = server.mode if server is not None else self.config.get(CONFIG_KEY_MODE)
+        pending = self._queue_pending()
         if n == 0:
-            text = _("Queue empty — add videos from Library")
-        elif mode == MODE_PLAYLIST:
-            text = _("{n} videos in queue (muted by design)").format(n=n)
+            summary = ""
+        elif n == 1:
+            summary = _("1 video")
         else:
-            text = _("{n} videos in queue (paused)").format(n=n)
-        self.playlist_status.set_text(text)
+            summary = _("{n} videos").format(n=n)
+        self.playlist_status.set_text(summary)
+        label = getattr(self, "queue_pending_label", None)
+        if label is not None:
+            for css in ("warning", "dim-label"):
+                label.remove_css_class(css)
+            if n and pending:
+                label.set_text(_("Unapplied changes"))
+                label.add_css_class("warning")
+            elif n and mode != MODE_PLAYLIST:
+                label.set_text(_("Not playing yet"))
+                label.add_css_class("dim-label")
+            else:
+                label.set_text("")
+        apply_btn = getattr(self, "queue_apply_btn", None)
+        if apply_btn is not None:
+            apply_btn.set_sensitive(bool(n) and (pending or mode != MODE_PLAYLIST))
+        for name, visible in (
+            ("queue_group", n > 0),
+            ("queue_bar", n > 0),
+            ("queue_empty", n == 0),
+        ):
+            widget = getattr(self, name, None)
+            if widget is not None:
+                widget.set_visible(visible)
 
     @staticmethod
     def _clamp_page(box, maximum_size=700):
