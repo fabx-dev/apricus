@@ -84,7 +84,7 @@ class Actor {
 }
 const St = {Icon: class extends Actor {}, Label: class extends Actor {}, BoxLayout: class extends Actor {},
     Widget: class extends Actor {}, Button: class extends Actor {}};
-const Clutter = {Orientation: {VERTICAL: 1}, ActorAlign: {END: 1, CENTER: 2}, EVENT_STOP: true, EVENT_PROPAGATE: false,
+const Clutter = {BinLayout: class {}, Orientation: {VERTICAL: 1}, ActorAlign: {END: 1, CENTER: 2}, EVENT_STOP: true, EVENT_PROPAGATE: false,
     EventType: {BUTTON_PRESS: 4, SCROLL: 10}, ScrollDirection: {UP: 0, DOWN: 1, SMOOTH: 4}};
 let failRegistration = false;
 const Main = {panel: {addToStatusArea() {
@@ -193,13 +193,23 @@ proxy.status = {...proxy.status, thumb: '/etc/passwd', upcoming: []};
 proxy.changed();
 assert(!panel._cardArt.style.includes('background-image'), 'Non-thumbnail paths are never loaded');
 assert(!panel._upcomingSeparator.visible && panel._upcoming.rows.length === 0, 'Up next hidden when empty');
+for (const good of ['/home/u/.cache/apricus/stream-thumbs/ab12.png', '/home/u/.cache/apricus/panel-thumbs/ab12.png']) {
+    proxy.status = {...proxy.status, thumb: good, upcoming: []};
+    proxy.changed();
+    assert(panel._cardArt.style.includes(`url("file://${good}")`), `Own cache thumbnail used: ${good}`);
+}
+proxy.status = {...proxy.status, thumb: '/home/u/.cache/apricus/other/ab12.png'};
+proxy.changed();
+assert(!panel._cardArt.style.includes('background-image'), 'Other folders are not trusted');
 // Icon reflects the state.
+proxy.changed();
+assert(panel._dot.visible && panel._dot.style.includes('#33d17a'), 'Playing status dot');
 proxy.status = {...proxy.status, state: 'paused', desired: 'paused', manual_pause: true};
 proxy.changed();
-assert(panel._icon.style.includes('#f5c211'), 'Paused icon tint');
+assert(panel._dot.visible && panel._dot.style.includes('#f5c211'), 'Paused status dot');
 proxy.status = {...proxy.status, state: 'playing', desired: 'playing', manual_pause: false, error: true};
 proxy.changed();
-assert(panel._icon.style.includes('#ff7b63'), 'Error icon tint');
+assert(panel._dot.visible && panel._dot.style.includes('#ff7b63'), 'Error status dot');
 // Panel gestures: middle click toggles, wheel changes the volume.
 proxy.status = {...status, controls_version: 2, title: 'V', mode: 'MODE_VIDEO', volume: 40, muted: false,
     auto_muted: false, can_next: false, can_interact: false, has_audio: true};
@@ -216,6 +226,15 @@ assert(panel._onPanelEvent(wheel) === true && sent[1] === 50, 'Successive wheel 
 proxy.status = {...proxy.status, has_audio: false};
 assert(panel._onPanelEvent(wheel) === false, 'No volume gesture without audio');
 print('Panel gestures and card: PASS');
+// A status callback that arrives after teardown has begun must not touch destroyed widgets.
+{
+    const late = panel._render;
+    panel._destroyed = true;
+    panel._action.child = null;  // what a destroyed button looks like
+    late.call(panel);  // would throw without the guard
+    panel._destroyed = false;
+    panel._action.child = {icon_name: ''};
+}
 
 // Recent sources and temporary pause.
 proxy.command = (method, value) => proxy.commands.push([method, value]);
