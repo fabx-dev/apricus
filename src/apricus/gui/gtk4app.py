@@ -5069,11 +5069,6 @@ class ControlPanel(Adw.Application):
         self._refresh_playlist_status(server=server, mode=mode)
         self._refresh_now_playing(server=server, mode=mode, paused=paused)
         self.shuffle_check.set_active(bool(self.config.get("playlist_shuffle")))
-        playlist = (self.config.get("playlist") or {}).get("Default", [])
-        self.playlist_status.set_text(
-            f"{len(playlist)} videos in queue"
-            + (" (muted by design)" if mode == MODE_PLAYLIST else "")
-        )
         self._update_queue_actions()
         self._refresh_web_details()
         banner = getattr(self, "server_banner", None)
