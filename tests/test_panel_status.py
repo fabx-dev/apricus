@@ -99,3 +99,28 @@ def test_web_reads_boolean_without_broken_legacy_getall_contract():
     connection.call_finish.return_value = GLib.Variant("(v)", (GLib.Variant("b", False),))
     status._received(connection, None, status.pending, web=True)
     assert status.value["state"] == "paused"
+
+
+def test_direct_observation_reads_has_audio_from_the_player():
+    for props, expected in (
+        (
+            {"playback_state": GLib.Variant("s", "playing"), "has_audio": GLib.Variant("b", False)},
+            False,
+        ),
+        (
+            {"playback_state": GLib.Variant("s", "playing"), "has_audio": GLib.Variant("b", True)},
+            True,
+        ),
+        # Players without the property keep the controls.
+        ({"playback_state": GLib.Variant("s", "playing")}, True),
+    ):
+        server, connection, changed, clock = fixture()
+        status = PanelStatus(server, connection, changed, clock)
+        with patch("apricus.panel_status.GLib.timeout_add", return_value=42):
+            status.read()
+        token = status.pending
+        connection.call_finish.return_value = GLib.Variant("(a{sv})", (props,))
+        status._received(connection, None, token)
+        assert status.value["has_audio"] is expected
+        with patch("apricus.panel_status.GLib.source_remove"):
+            status.close()

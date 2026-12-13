@@ -108,3 +108,25 @@ def test_snap_observation_reports_player_error_and_missing_player():
     status.close()
     assert value["state"] == "paused"
     assert value["error"] is True
+
+
+def test_snap_observation_reports_whether_the_media_has_audio():
+    def player(has_audio, *, old=False):
+        def rpc(bus_name, attr, args, callback, *, prop=False):
+            if attr == "has_audio":
+                callback(None, "unknown property") if old else callback(has_audio, None)
+            else:
+                callback("playing" if attr == "playback_state" else "", None)
+
+        return rpc
+
+    for rpc, expected in (
+        (player(True), True),
+        (player(False), False),
+        # A player that predates the property keeps the volume controls.
+        (player(False, old=True), True),
+    ):
+        status = PanelStatus(policy_server(), None, lambda _revision: None, rpc=rpc)
+        value = json.loads(status.read())
+        status.close()
+        assert value["has_audio"] is expected

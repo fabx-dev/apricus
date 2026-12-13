@@ -500,6 +500,13 @@ class PlayerWindow(Gtk.ApplicationWindow):
     def set_mute(self, is_mute):
         return self.__vlc_widget.player.audio_set_mute(is_mute)
 
+    def has_audio(self):
+        """True when libVLC found at least one audio track in the current media."""
+        try:
+            return self.__vlc_widget.player.audio_get_track_count() > 0
+        except Exception:  # noqa: BLE001 - status only, never break playback
+            return False
+
     def get_position(self):
         return self.__vlc_widget.player.get_position()
 
@@ -611,6 +618,7 @@ class VideoPlayer(BasePlayer):
         <property name="is_mute" type="b" access="readwrite"/>
         <property name="is_playing" type="b" access="read"/>
         <property name="playback_state" type="s" access="read"/>
+        <property name="has_audio" type="b" access="read"/>
         <property name="is_paused_by_user" type="b" access="readwrite"/>
         <property name="last_error" type="s" access="read"/>
         <method name='preview_static'>
@@ -1379,6 +1387,14 @@ class VideoPlayer(BasePlayer):
     @property
     def playback_state(self):
         return "playing" if self._is_actually_playing() else "paused"
+
+    @property
+    def has_audio(self):
+        """Whether the current media carries audio (playlist players have none)."""
+        try:
+            return any(w.has_audio() for w in self.windows.values())
+        except Exception:  # noqa: BLE001 - status only
+            return False
 
     def _static_run(self, *args, **kwargs):
         # Created on the main thread before scheduling a worker.
