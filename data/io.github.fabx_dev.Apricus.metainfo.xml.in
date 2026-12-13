@@ -41,6 +41,15 @@
   </screenshots>
 
   <releases>
+    <release version="2.3.1" date="2026-12-14" type="stable">
+      <description>
+        <ul>
+          <li>GNOME panel: status dot on the top-bar icon and thumbnails for streams and web pages (extension version 12)</li>
+          <li>The extension update popup now appears at every start until the extension is updated</li>
+          <li>The extension installer warns when GNOME ignores user extensions</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.3.0" date="2026-12-13" type="stable">
       <description>
         <ul>
