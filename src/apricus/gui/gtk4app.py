@@ -4704,6 +4704,25 @@ class ControlPanel(Adw.Application):
                 self._integration_updating = False
         self._refresh_host_install_rows(state)
 
+    def _extension_update_state(self):
+        """'outdated', 'current' or 'unknown' for the host extension version."""
+        try:
+            from apricus.gnome_shell import (
+                bundled_extension_source,
+                bundled_extension_version,
+                integration_status,
+            )
+
+            source = bundled_extension_source()
+            bundled = bundled_extension_version(source) if source else None
+            receipt = integration_status()[1].get("receipt") or {}
+            installed = receipt.get("extension_version")
+        except Exception:  # noqa: BLE001 - detection must never break settings
+            return "unknown"
+        if type(installed) is not int or bundled is None:
+            return "unknown"
+        return "outdated" if installed < bundled else "current"
+
     def _refresh_host_install_rows(self, state):
         """Show only the host step that applies, and only inside a sandbox."""
         run = getattr(self, "step_run_row", None)
@@ -4744,6 +4763,24 @@ class ControlPanel(Adw.Application):
                     _("Log out and back in"),
                     _("The extension is installed; GNOME loads it at your next login."),
                 )
+            elif state in ("active", "loaded"):
+                # Apricus updates do not update the extension, which lives in
+                # the host. Keep the command reachable unless the receipt
+                # proves the installed version is current.
+                if self._extension_update_state() != "current":
+                    title, kind, show_login = (
+                        (
+                            _("Update available: open a terminal and run this command")
+                            if self._extension_update_state() == "outdated"
+                            else _("Update the extension: open a terminal and run this command")
+                        ),
+                        "install",
+                        True,
+                    )
+                    login_text = (
+                        _("2. Log out and back in"),
+                        _("GNOME loads the new version at your next login."),
+                    )
         cmd, failure = None, None
         if kind == "enable":
             from apricus.gnome_shell import EXTENSION_UUID

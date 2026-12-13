@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: apricus 2.0.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 19:07+0100\n"
+"POT-Creation-Date: 2026-12-13 19:33+0100\n"
 "PO-Revision-Date: 2026-10-15 23:55+0200\n"
 "Last-Translator: fabx-dev <https://github.com/fabx-dev>\n"
 "Language-Team: Spanish\n"
@@ -255,7 +255,7 @@ msgstr ""
 "reproducirlos en bucle."
 
 #: src/apricus/gui/gtk4app.py:977 src/apricus/gui/gtk4app.py:4429
-#: src/apricus/gui/gtk4app.py:5001
+#: src/apricus/gui/gtk4app.py:5038
 msgid "OK"
 msgstr "Aceptar"
 
@@ -980,7 +980,7 @@ msgstr "Mantener los iconos sobre el vídeo"
 msgid "Check again"
 msgstr "Comprobar de nuevo"
 
-#: src/apricus/gui/gtk4app.py:4521 src/apricus/gui/gtk4app.py:4727
+#: src/apricus/gui/gtk4app.py:4521 src/apricus/gui/gtk4app.py:4746
 msgid "1. Open a terminal and run this command"
 msgstr "1. Abre una terminal y ejecuta este comando"
 
@@ -988,11 +988,12 @@ msgstr "1. Abre una terminal y ejecuta este comando"
 msgid "Copy"
 msgstr "Copiar"
 
-#: src/apricus/gui/gtk4app.py:4529 src/apricus/gui/gtk4app.py:4719
+#: src/apricus/gui/gtk4app.py:4529 src/apricus/gui/gtk4app.py:4738
+#: src/apricus/gui/gtk4app.py:4781
 msgid "2. Log out and back in"
 msgstr "2. Cierra la sesión y vuelve a iniciarla"
 
-#: src/apricus/gui/gtk4app.py:4531 src/apricus/gui/gtk4app.py:4720
+#: src/apricus/gui/gtk4app.py:4531 src/apricus/gui/gtk4app.py:4739
 msgid "Apricus detects the extension and turns it on by itself."
 msgstr "Apricus detecta la extensión y la activa automáticamente."
 
@@ -1020,7 +1021,7 @@ msgstr "Abrir configuración"
 msgid "Open"
 msgstr "Abrir"
 
-#: src/apricus/gui/gtk4app.py:4578 src/apricus/gui/gtk4app.py:4991
+#: src/apricus/gui/gtk4app.py:4578 src/apricus/gui/gtk4app.py:5028
 msgid "Keyboard and mouse shortcuts"
 msgstr "Atajos de teclado y ratón"
 
@@ -1122,47 +1123,59 @@ msgstr "Ventanas de fondo adoptadas: {count}"
 msgid "Last host check: {time}"
 msgstr "Última comprobación del host: {time}"
 
-#: src/apricus/gui/gtk4app.py:4733
+#: src/apricus/gui/gtk4app.py:4752
 msgid "Reinstall: open a terminal and run this command"
 msgstr "Reinstalar: abre una terminal y ejecuta este comando"
 
-#: src/apricus/gui/gtk4app.py:4738
+#: src/apricus/gui/gtk4app.py:4757
 msgid "Check: open a terminal and run this command"
 msgstr "Comprobar: abre una terminal y ejecuta este comando"
 
-#: src/apricus/gui/gtk4app.py:4740
+#: src/apricus/gui/gtk4app.py:4759
 msgid "Turn it on: open a terminal and run this command"
 msgstr "Activar: abre una terminal y ejecuta este comando"
 
-#: src/apricus/gui/gtk4app.py:4744
+#: src/apricus/gui/gtk4app.py:4763
 msgid "Log out and back in"
 msgstr "Cierra la sesión y vuelve a iniciarla"
 
-#: src/apricus/gui/gtk4app.py:4745
+#: src/apricus/gui/gtk4app.py:4764
 msgid "The extension is installed; GNOME loads it at your next login."
 msgstr ""
 "La extensión está instalada; GNOME la cargará en tu próximo inicio de sesión."
 
-#: src/apricus/gui/gtk4app.py:4762
+#: src/apricus/gui/gtk4app.py:4773
+msgid "Update available: open a terminal and run this command"
+msgstr "Actualización disponible: abre un terminal y ejecuta este comando"
+
+#: src/apricus/gui/gtk4app.py:4775
+msgid "Update the extension: open a terminal and run this command"
+msgstr "Actualizar la extensión: abre un terminal y ejecuta este comando"
+
+#: src/apricus/gui/gtk4app.py:4782
+msgid "GNOME loads the new version at your next login."
+msgstr "GNOME carga la nueva versión en tu próximo inicio de sesión."
+
+#: src/apricus/gui/gtk4app.py:4799
 #, python-brace-format
 msgid "Could not prepare the installation files ({err})"
 msgstr "No se pudieron preparar los archivos de instalación ({err})"
 
 #. noqa: BLE001 - clipboard best effort
-#: src/apricus/gui/gtk4app.py:4811
+#: src/apricus/gui/gtk4app.py:4848
 #, python-brace-format
 msgid "Could not copy ({err})"
 msgstr "No se pudo copiar ({err})"
 
-#: src/apricus/gui/gtk4app.py:4813
+#: src/apricus/gui/gtk4app.py:4850
 msgid "Command copied"
 msgstr "Comando copiado"
 
-#: src/apricus/gui/gtk4app.py:4819
+#: src/apricus/gui/gtk4app.py:4856
 msgid "Status updated"
 msgstr "Estado actualizado"
 
-#: src/apricus/gui/gtk4app.py:4849
+#: src/apricus/gui/gtk4app.py:4886
 #, python-brace-format
 msgid ""
 "Could not switch automatically; run on the host: gnome-extensions {action} "
@@ -1171,72 +1184,75 @@ msgstr ""
 "No se pudo cambiar automáticamente; ejecútalo en el host: gnome-extensions "
 "{action} {uuid}"
 
-#: src/apricus/gui/gtk4app.py:4853
+#: src/apricus/gui/gtk4app.py:4890
 msgid "Integration disabled — using basic stacking"
 msgstr "Integración desactivada — usando apilamiento básico"
 
-#: src/apricus/gui/gtk4app.py:4874
+#: src/apricus/gui/gtk4app.py:4911
 msgid "Wallpaper service starts at login"
 msgstr "El servicio del fondo se inicia al iniciar sesión"
 
-#: src/apricus/gui/gtk4app.py:4876
+#: src/apricus/gui/gtk4app.py:4913
 msgid "Starts only the wallpaper service at login"
 msgstr "Inicia solo el servicio del fondo al iniciar sesión"
 
-#: src/apricus/gui/gtk4app.py:4889 src/apricus/gui/gtk4app.py:4900
+#: src/apricus/gui/gtk4app.py:4926 src/apricus/gui/gtk4app.py:4937
 msgid "Could not change the startup setting."
 msgstr "No se pudo cambiar el ajuste de inicio."
 
-#: src/apricus/gui/gtk4app.py:4903
+#: src/apricus/gui/gtk4app.py:4940
 msgid "Startup enabled"
 msgstr "Inicio automático activado"
 
-#: src/apricus/gui/gtk4app.py:4903
+#: src/apricus/gui/gtk4app.py:4940
 msgid "Startup disabled"
 msgstr "Inicio automático desactivado"
 
-#: src/apricus/gui/gtk4app.py:4933
+#: src/apricus/gui/gtk4app.py:4970
 msgid "Requires GNOME on Wayland"
 msgstr "Requiere GNOME en Wayland"
 
-#: src/apricus/gui/gtk4app.py:4935
+#: src/apricus/gui/gtk4app.py:4972
 msgid "Window policies are not available in Snap on Wayland"
 msgstr ""
 "Las reglas de reproducción basadas en ventanas no están disponibles en Snap "
 "en Wayland"
 
-#: src/apricus/gui/gtk4app.py:4938
+#: src/apricus/gui/gtk4app.py:4975
 msgid "Window-state access has not been verified in Flatpak"
 msgstr "No se ha verificado el acceso al estado de las ventanas en Flatpak"
 
-#: src/apricus/gui/gtk4app.py:4941
+#: src/apricus/gui/gtk4app.py:4978
 msgid "Requires the Apricus GNOME extension on Wayland"
 msgstr "Requiere la extensión de GNOME de Apricus en Wayland"
 
-#: src/apricus/gui/gtk4app.py:4977
+#: src/apricus/gui/gtk4app.py:5014
 msgid "No video playing — static wallpaper will apply to the next video"
 msgstr ""
 "Ningún vídeo en reproducción — el fondo estático se aplicará al próximo vídeo"
 
-#: src/apricus/gui/gtk4app.py:4979
+#: src/apricus/gui/gtk4app.py:5016
 msgid "Preparing static wallpaper…"
 msgstr "Preparando el fondo de pantalla estático…"
 
-#: src/apricus/gui/gtk4app.py:4987
+#: src/apricus/gui/gtk4app.py:5024
 msgid "Could not open the configuration file."
 msgstr "No se pudo abrir el archivo de configuración."
 
-#: src/apricus/gui/gtk4app.py:4994
+#: src/apricus/gui/gtk4app.py:5031
 msgid ""
 "Library: click selects a video; Ctrl+click or Shift+click selects more than "
 "one; double-click applies it.\n"
 "Playlist: drag a row or press Alt+Up / Alt+Down to reorder.\n"
 "Ctrl+R rescans the library folder."
-msgstr "Biblioteca: un clic selecciona un vídeo; Ctrl+clic o Mayús+clic selecciona más de uno; doble clic lo aplica.\n"
-"Lista de reproducción: arrastra una fila o pulsa Alt+Arriba / Alt+Abajo para reordenar.\n"
+msgstr ""
+"Biblioteca: un clic selecciona un vídeo; Ctrl+clic o Mayús+clic selecciona "
+"más de uno; doble clic lo aplica.\n"
+"Lista de reproducción: arrastra una fila o pulsa Alt+Arriba / Alt+Abajo para "
+"reordenar.\n"
 "Ctrl+R vuelve a analizar la carpeta de la biblioteca."
 
-#: src/apricus/gui/gtk4app.py:5248
+#: src/apricus/gui/gtk4app.py:5285
 msgid "Could not change wallpaper playback."
 msgstr "No se pudo cambiar la reproducción del fondo."
 
