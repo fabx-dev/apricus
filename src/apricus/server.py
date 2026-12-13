@@ -532,10 +532,9 @@ class ApricusServer:
         self._bridge = None
         try:
             from apricus import gnome_bridge
-            from apricus.utils import is_flatpak
             from apricus.utils import is_snap as _is_snap
 
-            if pushable and not is_flatpak():
+            if pushable:
                 self._bridge = gnome_bridge.start(
                     self._on_bridge_changed,
                     self._on_bridge_window_frame if _is_snap() else None,
@@ -564,6 +563,7 @@ class ApricusServer:
                 ),
                 GLib.timeout_add,
                 GLib.source_remove,
+                app_id=_flatpak_app_id(),
             )
         return self._web_interaction
 
@@ -1512,6 +1512,13 @@ class ApricusServer:
 
 
 _bus_singleton = None
+
+
+def _flatpak_app_id():
+    """The sandboxed application id the Shell reports for our windows, or ''."""
+    from apricus.utils import is_flatpak
+
+    return os.environ.get("FLATPAK_ID", "") if is_flatpak() else ""
 
 
 def get_instance(dbus_name):

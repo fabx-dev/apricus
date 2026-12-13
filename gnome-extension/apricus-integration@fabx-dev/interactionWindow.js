@@ -26,6 +26,14 @@ export class InteractionWindow {
         throw new Error('exit shortcut is unavailable');
     }
 
+    // A Flatpak's PID is a sandbox PID the Shell never sees: match its windows by
+    // the sandboxed application id instead (the title still carries the secret token).
+    _owns(window, request) {
+        if (request.app_id)
+            return window.get_sandboxed_app_id?.() === request.app_id;
+        return window.get_pid() === request.pid;
+    }
+
     enter(request) {
         if (this.session) {
             if (this.session.token === request.token)
@@ -35,7 +43,7 @@ export class InteractionWindow {
             return;
         }
         const record = [...this.extension._adopted.values()].find(r =>
-            r.window.get_pid() === request.pid && r.window.get_title() === request.title &&
+            this._owns(r.window, request) && r.window.get_title() === request.title &&
             r.window.get_role() === 'apricus-wallpaper');
         if (!record || record.window.minimized || Main.overview.visible || Main.overview.animationInProgress) {
             this.ack(request.token, 'INTERACTIVE', false);

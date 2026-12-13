@@ -13,6 +13,8 @@
         "--socket=pulseaudio",
         "--filesystem=xdg-videos:ro",
         "--talk-name=org.gnome.Shell.Extensions",
+        "--talk-name=org.gnome.Shell.Extensions.ApricusIntegration",
+        "--own-name=io.github.fabxdev.Apricus.GnomeBridge",
         "--talk-name=org.gnome.SessionManager",
         "--talk-name=org.gnome.ScreenSaver",
         "--talk-name=org.cinnamon.ScreenSaver",

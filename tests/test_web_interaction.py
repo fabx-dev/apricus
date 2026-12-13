@@ -402,3 +402,21 @@ def test_unauthorized_quit_cannot_cancel_interaction(monkeypatch):
     with pytest.raises(PermissionError):
         web_player.WebPlayer.quit_player(player, dbus_context=object())
     assert calls == []
+
+
+def test_flatpak_requests_carry_the_sandboxed_app_id_but_native_ones_do_not():
+    native = Fixture()
+    assert native.machine.begin(42)
+    method, args, callback = native.calls[0]
+    callback({"pid": 42, "title": native.machine.title}, None)
+    assert "app_id" not in native.messages[-1]
+
+    sandboxed = Fixture()
+    sandboxed.machine.app_id = "io.github.fabx_dev.Apricus"
+    assert sandboxed.machine.begin(7)
+    method, args, callback = sandboxed.calls[0]
+    callback({"pid": 7, "title": sandboxed.machine.title}, None)
+    request = sandboxed.messages[-1]
+    assert request["app_id"] == "io.github.fabx_dev.Apricus"
+    # The player still validates the sandbox PID it knows.
+    assert request["pid"] == 7 and args[1] == 7

@@ -19,6 +19,8 @@ const request = {version: 1, state: 'ENTERING', token, pid: 42, title: `Apricus 
 assert(validRequest(request), 'valid server descriptor');
 assert(!validRequest({...request, pid: 0}), 'reject invalid pid');
 assert(!validRequest({...request, title: 'arbitrary'}), 'reject generic window title');
+assert(validRequest({...request, app_id: 'io.github.fabx_dev.Apricus'}), 'sandboxed app id accepted');
+assert(!validRequest({...request, app_id: 'bad id/../'}), 'malformed app id rejected');
 const bg = group();
 const rect = {x: 0, y: 0, width: 1280, height: 720};
 const actor = {parent: bg, get_parent() { return this.parent; }, hide() { this.hidden = true; }};
@@ -66,6 +68,14 @@ const acknowledgements = [];
 controller.ack = (...args) => { acknowledgements.push(args.slice(0, 3)); args[3]?.(true); };
 controller.enter({...request, pid: 43});
 assert(!controller.session && acknowledgements.at(-1)[2] === false, 'reject non-player window');
+// Flatpak: the sandbox PID differs from the Shell's, so the sandboxed app id decides.
+window.get_sandboxed_app_id = () => 'io.github.fabx_dev.Apricus';
+controller.enter({...request, pid: 43, app_id: 'org.example.Other'});
+assert(!controller.session && acknowledgements.at(-1)[2] === false, 'reject another sandboxed app');
+controller.enter({...request, pid: 43, app_id: 'io.github.fabx_dev.Apricus'});
+assert(controller.session && record.interactive, 'accept the sandboxed app window despite a PID mismatch');
+controller.exit('sandboxed', true, request.token);
+delete window.get_sandboxed_app_id;
 Main.overview.animationInProgress = true;
 controller.enter(request);
 assert(!controller.session, 'reject Overview transition');
