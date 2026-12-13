@@ -1057,6 +1057,9 @@ class ControlPanel(Adw.Application):
         self._refresh_all()
 
     def _playlist_page(self):
+        self._queue_durations = {}
+        self._queue_probing = set()
+        self._queue_mode = None
         from apricus.gui.gtk4lib import VideoItem
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -1174,13 +1177,19 @@ class ControlPanel(Adw.Application):
         row = Adw.ActionRow()
         row.set_title(GLib.markup_escape_text(video.name))
         folder = os.path.basename(os.path.dirname(video.path))
-        row.set_subtitle(GLib.markup_escape_text(folder))
+        row._qpath = video.path
+        row._qfolder = folder
+        row.set_subtitle(GLib.markup_escape_text(self._queue_row_subtitle(video.path, folder)))
         thumb = Gtk.Picture()
         thumb.set_size_request(96, 54)
         thumb.set_can_shrink(True)
         thumb.set_content_fit(Gtk.ContentFit.COVER)
         frame = Gtk.Frame()
-        frame.set_child(thumb)
+        thumb_clamp = Adw.Clamp()
+        thumb_clamp.set_maximum_size(96)
+        thumb_clamp.set_tightening_threshold(96)
+        thumb_clamp.set_child(thumb)
+        frame.set_child(thumb_clamp)
         frame.set_valign(Gtk.Align.CENTER)
         frame.set_overflow(Gtk.Overflow.HIDDEN)
         row.add_prefix(frame)
@@ -1194,6 +1203,14 @@ class ControlPanel(Adw.Application):
                     thumb.set_paintable(texture)
 
             load_texture_async(video, _paint)
+        badge = Gtk.Label(label=_("Now playing"))
+        badge.add_css_class("accent")
+        badge.add_css_class("caption-heading")
+        badge.set_valign(Gtk.Align.CENTER)
+        badge.set_visible(False)
+        row.add_suffix(badge)
+        row._qbadge = badge
+        self._probe_queue_duration(video.path)
         ref = _QueueRowRef(row, self.queue_store)
         trash = Gtk.Button(icon_name="user-trash-symbolic")
         trash.add_css_class("flat")
@@ -1233,6 +1250,78 @@ class ControlPanel(Adw.Application):
         drop.connect("drop", self._on_queue_row_drop, ref)
         row.add_controller(drop)
         return row
+
+    def _queue_row_subtitle(self, path, folder):
+        duration = self._queue_durations.get(path)
+        if duration:
+            return f"{folder} · {self._fmt_duration(duration)}"
+        return folder
+
+    def _probe_queue_duration(self, path):
+        """Read a video's length off-thread (cached on disk by mediacache)."""
+        if path in self._queue_durations or path in self._queue_probing:
+            return
+        self._queue_probing.add(path)
+
+        def _work():
+            from apricus import mediacache
+
+            try:
+                duration = mediacache.probe_video(path)[2]
+            except Exception:  # noqa: BLE001 - best effort, row just shows no length
+                duration = None
+            GLib.idle_add(self._queue_duration_ready, path, duration)
+
+        threading.Thread(target=_work, daemon=True).start()
+
+    def _queue_duration_ready(self, path, duration):
+        self._queue_probing.discard(path)
+        self._queue_durations[path] = duration or 0
+        self._refresh_queue_rows()
+        return False
+
+    @staticmethod
+    def _fmt_total(seconds):
+        minutes = max(1, round(seconds / 60))
+        hours, minutes = divmod(minutes, 60)
+        if hours:
+            return _("{h} h {m} min").format(h=hours, m=minutes)
+        return _("{m} min").format(m=minutes)
+
+    def _queue_playing_path(self, mode):
+        """Path of the video the wallpaper is showing from the applied queue."""
+        if mode != MODE_PLAYLIST:
+            return ""
+        applied = list(getattr(self, "_applied_paths", None) or [])
+        return self._playlist_current_path(applied, self.config.get("playlist_position"))
+
+    def _refresh_queue_rows(self, mode=_UNSET):
+        listbox = getattr(self, "queue_list", None)
+        if listbox is None:
+            return
+        if mode is _UNSET:
+            mode = getattr(self, "_queue_mode", None)
+        playing = self._queue_playing_path(mode)
+        index = 0
+        while (row := listbox.get_row_at_index(index)) is not None:
+            index += 1
+            path = getattr(row, "_qpath", None)
+            if path is None:
+                continue
+            row.set_subtitle(GLib.markup_escape_text(self._queue_row_subtitle(path, row._qfolder)))
+            row._qbadge.set_visible(bool(playing) and path == playing)
+        total = self._queue_total_seconds()
+        if total is not None and self.playlist_paths:
+            n = len(self.playlist_paths)
+            base = _("1 video") if n == 1 else _("{n} videos").format(n=n)
+            self.playlist_status.set_text(f"{base} · {self._fmt_total(total)}")
+
+    def _queue_total_seconds(self):
+        values = [self._queue_durations.get(p) for p in self.playlist_paths]
+        if not values or any(v is None for v in values):
+            return None
+        total = sum(values)
+        return total if total > 0 else None
 
     def _on_queue_row_selected(self, _listbox, row):
         index = row.get_index() if row is not None else Gtk.INVALID_LIST_POSITION
@@ -1485,6 +1574,7 @@ class ControlPanel(Adw.Application):
         else:
             summary = _("{n} videos").format(n=n)
         self.playlist_status.set_text(summary)
+        self._queue_mode = mode
         label = getattr(self, "queue_pending_label", None)
         if label is not None:
             for css in ("warning", "dim-label"):
@@ -1500,6 +1590,7 @@ class ControlPanel(Adw.Application):
         apply_btn = getattr(self, "queue_apply_btn", None)
         if apply_btn is not None:
             apply_btn.set_sensitive(bool(n) and (pending or mode != MODE_PLAYLIST))
+        self._refresh_queue_rows(mode)
         for name, visible in (
             ("queue_group", n > 0),
             ("queue_bar", n > 0),

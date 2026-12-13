@@ -986,6 +986,24 @@ def playlist_bar_reports_unapplied_changes_and_enables_apply():
 
 
 @check
+def playlist_total_and_playing_marker():
+    obj, _ = _panel(_base_config(), ["/a", "/b"])
+    obj._queue_durations = {"/a": 120.0, "/b": 3000.0}
+    assert obj._queue_total_seconds() == 3120.0
+    assert obj._fmt_total(3120.0) == "52 min"
+    assert obj._fmt_total(7500.0) == "2 h 5 min"
+    assert obj._fmt_total(5.0) == "1 min"
+    assert obj._queue_row_subtitle("/a", "dir") == "dir · 02:00"
+    obj._queue_durations["/b"] = None  # not probed yet: no total
+    assert obj._queue_total_seconds() is None
+    assert obj._queue_row_subtitle("/b", "dir") == "dir"
+    obj._applied_paths = ["/a", "/b"]
+    obj.config["playlist_position"] = {"Default": 1}
+    assert obj._queue_playing_path(app.MODE_PLAYLIST) == "/b"
+    assert obj._queue_playing_path("MODE_VIDEO") == ""
+
+
+@check
 def queue_row_handle_resolves_position_and_item():
     import gi
 
@@ -4386,3 +4404,7 @@ def test_playlist_bar_reports_unapplied_changes_and_enables_apply():
 
 def test_queue_row_handle_resolves_position_and_item():
     _run("queue_row_handle_resolves_position_and_item")
+
+
+def test_playlist_total_and_playing_marker():
+    _run("playlist_total_and_playing_marker")
