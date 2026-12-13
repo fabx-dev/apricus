@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.4 — 2026-12-13
+
+- Flatpak: the package builds again (CI now uses Flathub's flatpak-builder) and works like the Snap: GNOME panel, window-state detection (pause on maximized or fullscreen windows) and web-page interaction. Needs GNOME extension version 8.
+- GNOME panel: the volume slider and the Audio switch only appear when the playing media has an audio track.
+- GNOME extension updated to version 8. Snap and Flatpak users update it with the two steps in Settings → GNOME extension (run the command, log out and back in).
+
 ## 2.1.3 — 2026-12-13
 
 - Settings: the GNOME extension section is now a guided two-step flow for Snap/Flatpak (open a terminal and run one command, then log out and back in). The installation files are prepared automatically, only the step that applies is shown, and the page refreshes by itself. The status line no longer carries shell commands.
