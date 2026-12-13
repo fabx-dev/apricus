@@ -4445,6 +4445,7 @@ class ControlPanel(Adw.Application):
 
     def _settings_page(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.set_size_request(self.PAGE_MIN_WIDTH, -1)
         box.set_margin_top(24)
         box.set_margin_bottom(24)
         box.set_margin_start(24)
