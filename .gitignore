@@ -22,3 +22,6 @@ dist/
 build-flatpak/
 build-flatpak*/
 *.flatpak
+
+# Local Flatpak build output
+flatpak-repo/
