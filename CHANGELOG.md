@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.3.1 — 2026-12-14
+
+The GNOME extension is now version 12: update it with the two steps in Settings → GNOME extension (Snap/Flatpak), then log out and back in. Playback is unchanged.
+
+- GNOME panel: the icon in the top bar gets a small status dot (green playing, yellow paused, red error) next to the usual symbol.
+- GNOME panel: the card shows the thumbnail of a stream and of a web page (made once from the snapshot the web player already keeps). Streams show it once it is in the Streaming tab's cache.
+- GNOME panel: an update that arrives after the panel is closed no longer logs an error.
+- Extension update: the popup that asks you to update the GNOME extension now appears at every start until it is updated (it used to appear once per version and stayed silent with an old or incomplete installation record). It does not nag between updating and logging back in.
+- The extension installer now warns, and records it, when GNOME is set to ignore all user extensions (the cause of an extension that "does not activate").
+- Translations: the new popup in it, de, fr, es and ja (de, fr, es and ja not reviewed by native speakers).
+
 ## 2.3.0 — 2026-12-13
 
 A new GNOME panel. The extension is now version 11: update it with the two steps in Settings → GNOME extension (Snap/Flatpak), then log out and back in. Playback is unchanged.
