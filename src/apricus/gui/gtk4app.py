@@ -306,7 +306,7 @@ class ControlPanel(Adw.Application):
         def on_response(_dialog, response):
             if response == "install":
                 self._select_section("settings")
-                if not self._on_prepare_host_install(None, install=True):
+                if not self._ensure_host_commands(force=True):
                     return
             try:
                 marker.parent.mkdir(parents=True, exist_ok=True)
@@ -4224,46 +4224,41 @@ class ControlPanel(Adw.Application):
         box.append(behaviour)
         if is_gnome() and is_wayland():
             icons = Adw.PreferencesGroup()
-            icons.set_title(_("Desktop icons"))
+            icons.set_title(_("GNOME extension"))
+            icons.set_description(
+                _(
+                    "Keeps the wallpaper behind desktop icons and adds Apricus controls to the top bar."
+                )
+            )
             self.integ_row = Adw.ActionRow()
             self.integ_row.set_title(_("Keep icons above video"))
             self.integ_switch = Gtk.Switch()
             self.integ_switch.set_valign(Gtk.Align.CENTER)
             self.integ_switch.connect("state-set", self._on_integration_toggled)
             self.integ_row.add_suffix(self.integ_switch)
-            icons.add(self.integ_row)
-            self._host_cmd = None
-            self.prep_row = Adw.ActionRow()
-            self.prep_row.set_title(_("Prepare host installation"))
-            self.prep_row.set_subtitle(
-                _("Export the extension files, then run one command on the host")
-            )
-            self.prep_btn = Gtk.Button(label=_("Prepare"))
-            self.prep_btn.set_valign(Gtk.Align.CENTER)
-            self.prep_btn.connect(
-                "clicked", lambda button: self._on_prepare_host_install(button, install=True)
-            )
-            self.prep_row.add_suffix(self.prep_btn)
-            verify_btn = Gtk.Button(label=_("Verify status"))
-            verify_btn.set_valign(Gtk.Align.CENTER)
-            verify_btn.connect(
-                "clicked", lambda button: self._on_prepare_host_install(button, verify=True)
-            )
-            self.prep_row.add_suffix(verify_btn)
-            icons.add(self.prep_row)
-            self.cmd_row = Adw.ActionRow()
-            self.cmd_row.set_title(_("Run on the host"))
-            self.cmd_row.set_subtitle(_("Log out and back in afterwards"))
-            self.cmd_row.set_subtitle_selectable(True)
-            self.copy_btn = Gtk.Button(label=_("Copy"))
-            self.copy_btn.set_valign(Gtk.Align.CENTER)
-            self.copy_btn.connect("clicked", self._on_copy_host_command)
-            self.cmd_row.add_suffix(self.copy_btn)
             self.check_btn = Gtk.Button(label=_("Check again"))
             self.check_btn.set_valign(Gtk.Align.CENTER)
             self.check_btn.connect("clicked", self._on_check_integration)
-            self.cmd_row.add_suffix(self.check_btn)
-            icons.add(self.cmd_row)
+            self.integ_row.add_suffix(self.check_btn)
+            icons.add(self.integ_row)
+            # Sandboxed builds cannot install into the host: show only the step
+            # that applies to the current state (see _refresh_host_install_rows).
+            self._host_cmd = None
+            self._host_commands = None
+            self.step_run_row = Adw.ActionRow()
+            self.step_run_row.set_title(_("1. Open a terminal and run this command"))
+            self.step_run_row.set_subtitle_selectable(True)
+            self.copy_btn = Gtk.Button(label=_("Copy"))
+            self.copy_btn.set_valign(Gtk.Align.CENTER)
+            self.copy_btn.connect("clicked", self._on_copy_host_command)
+            self.step_run_row.add_suffix(self.copy_btn)
+            icons.add(self.step_run_row)
+            self.step_login_row = Adw.ActionRow()
+            self.step_login_row.set_title(_("2. Log out and back in"))
+            self.step_login_row.set_subtitle(
+                _("Apricus detects the extension and turns it on by itself.")
+            )
+            icons.add(self.step_login_row)
             box.append(icons)
             self._refresh_integration_row()
             window = getattr(self, "window", None)
@@ -4366,7 +4361,7 @@ class ControlPanel(Adw.Application):
         if row is None:
             return
         try:
-            from apricus.gnome_shell import EXTENSION_UUID, integration_status
+            from apricus.gnome_shell import integration_status
 
             if is_snap():
                 state, detail = self._remote_bridge_status()
@@ -4375,8 +4370,6 @@ class ControlPanel(Adw.Application):
             else:
                 state, detail = integration_status()
         except Exception:  # noqa: BLE001 - status must never break settings
-            from apricus.gnome_shell import EXTENSION_UUID
-
             state, detail = "unknown", {}
         switch_on, sensitive = False, False
         if state == "active":
@@ -4386,10 +4379,7 @@ class ControlPanel(Adw.Application):
             subtitle = _("Loaded — integration is not operational")
         elif state == "disabled":
             if is_snap() or is_flatpak():
-                subtitle = (
-                    _("Installed but disabled — enable it manually: gnome-extensions enable")
-                    + f" {EXTENSION_UUID}"
-                )
+                subtitle = _("Installed but turned off")
             else:
                 subtitle = _("Installed but disabled — turn on to keep icons above video")
                 switch_on, sensitive = False, True
@@ -4400,7 +4390,10 @@ class ControlPanel(Adw.Application):
             subtitle = _("Installed — log out and back in so GNOME finds it")
             switch_on, sensitive = False, True
         elif state == "not_installed":
-            subtitle = _("Not installed — native packages include it; see README")
+            if is_snap() or is_flatpak():
+                subtitle = _("Not installed — follow the two steps below")
+            else:
+                subtitle = _("Not installed — native packages include it; see README")
         elif state == "incompatible":
             supported = ", ".join(detail.get("supported") or []) or "?"
             subtitle = _("Unsupported GNOME {shell} (supports {supported})").format(
@@ -4416,6 +4409,8 @@ class ControlPanel(Adw.Application):
                 else (_("Enabled") if receipt.get("enabled") else _("Disabled"))
             )
             subtitle = _("Verification expired — last result: {status}").format(status=last)
+        elif (is_snap() or is_flatpak()) and state == "unknown":
+            subtitle = _("Not detected — if it is not installed yet, follow the steps below")
         else:
             subtitle = _("Status unavailable")
         receipt = detail.get("receipt")
@@ -4426,11 +4421,6 @@ class ControlPanel(Adw.Application):
         if receipt and isinstance(receipt.get("checked_at"), (int, float)):
             stamp = time.strftime("%d/%m %H:%M", time.localtime(receipt["checked_at"]))
             subtitle += " · " + _("Last host check: {time}").format(time=stamp)
-        if (is_snap() or is_flatpak()) and state in ("active", "disabled", "needs_logout"):
-            action = "disable" if switch_on else "enable"
-            subtitle += (
-                " · " + _("Run on the host") + f": gnome-extensions {action} {EXTENSION_UUID}"
-            )
         row.set_subtitle(subtitle)
         if switch is not None:
             self._integration_updating = True
@@ -4443,78 +4433,87 @@ class ControlPanel(Adw.Application):
         self._refresh_host_install_rows(state)
 
     def _refresh_host_install_rows(self, state):
-        """Show the guided host install only where the sandbox needs it."""
-        prep = getattr(self, "prep_row", None)
-        cmd_row = getattr(self, "cmd_row", None)
-        if prep is None or cmd_row is None:
+        """Show only the host step that applies, and only inside a sandbox."""
+        run = getattr(self, "step_run_row", None)
+        login = getattr(self, "step_login_row", None)
+        if run is None or login is None:
             return
-        # Sandbox note: inside Snap/Flatpak the host extension dir is
-        # invisible, so a genuinely missing extension and an unreachable
-        # Shell look identical ("unknown"). Keep Prepare available where
-        # the user may still need the host command (missing, unknown,
-        # expired receipt, disabled or broken extension); hide it once
-        # the flow is complete, while waiting for login, or on unsupported Shell.
-        show = (is_snap() or is_flatpak()) and state in (
-            "not_installed",
-            "unknown",
-            "stale",
-            "disabled",
-            "error",
+        sandbox = is_snap() or is_flatpak()
+        check = getattr(self, "check_btn", None)
+        if check is not None:
+            check.set_visible(sandbox)
+        title, kind, show_login = None, None, False
+        login_text = (
+            _("2. Log out and back in"),
+            _("Apricus detects the extension and turns it on by itself."),
         )
-        prep.set_visible(show)
-        cmd = getattr(self, "_host_cmd", None)
-        export_dir = getattr(self, "_host_export_dir", None)
-        if (
-            cmd
-            and export_dir
-            and not getattr(self, "_host_install_explicit", False)
-            and state in ("active", "disabled", "needs_logout", "stale", "error", "incompatible")
-        ):
-            from apricus.gnome_shell import host_verify_command
+        if sandbox:
+            # A sandbox cannot see ~/.local, so a missing and an unverifiable
+            # extension look alike ("unknown"); the guided steps are harmless.
+            if state in ("not_installed", "unknown"):
+                title, kind, show_login = (
+                    _("1. Open a terminal and run this command"),
+                    "install",
+                    True,
+                )
+            elif state == "error":
+                title, kind, show_login = (
+                    _("Reinstall: open a terminal and run this command"),
+                    "install",
+                    True,
+                )
+            elif state == "stale":
+                title, kind = _("Check: open a terminal and run this command"), "verify"
+            elif state == "disabled":
+                title, kind = _("Turn it on: open a terminal and run this command"), "enable"
+            elif state in ("needs_logout", "not_discovered"):
+                show_login = True
+                login_text = (
+                    _("Log out and back in"),
+                    _("The extension is installed; GNOME loads it at your next login."),
+                )
+        cmd, failure = None, None
+        if kind == "enable":
+            from apricus.gnome_shell import EXTENSION_UUID
 
-            cmd = self._host_cmd = host_verify_command(export_dir)
-        explicit = getattr(self, "_host_install_explicit", False)
-        cmd_row.set_visible(bool(cmd and (show or explicit)))
-        cmd_row.set_title(
-            _("Run in a terminal, then log out and back in") if explicit else _("Run on the host")
-        )
-        if cmd:
-            cmd_row.set_subtitle(cmd)
-        prep.set_subtitle(
-            _("Prepare exports installation and verification commands; run them on the host")
-        )
-
-    def _on_prepare_host_install(self, _button, verify=False, *, install=False):
-        """Export ZIP + installer for the host (never executes anything)."""
-        try:
-            from apricus.gnome_shell import (
-                host_verify_command,
-                integration_status,
-                prepare_host_install,
-            )
-
-            _export_dir, cmd = prepare_host_install()
-            self._host_export_dir = _export_dir
-            state, detail = integration_status()
-            installed = state in (
-                "active",
-                "disabled",
-                "needs_logout",
-                "stale",
-                "error",
-                "incompatible",
-            )
-            if "receipt" in detail:
-                installed = detail["receipt"].get("installed", False)
-            if verify or (installed and not install):
-                cmd = host_verify_command(_export_dir)
-        except Exception as e:  # noqa: BLE001 - show the failure inline
-            self._toast(_("Could not prepare installation files ({err})").format(err=e))
-            return False
-        self._host_install_explicit = install
+            cmd = f"gnome-extensions enable {EXTENSION_UUID}"
+        elif kind in ("install", "verify"):
+            self._ensure_host_commands()
+            cmd = (getattr(self, "_host_commands", None) or {}).get(kind)
+            failure = getattr(self, "_host_error", None)
         self._host_cmd = cmd
-        self._refresh_integration_row()
-        self._toast(_("Files ready — run the command on the host"))
+        run.set_visible(bool(title))
+        if title:
+            run.set_title(title)
+            run.set_subtitle(
+                cmd
+                or _("Could not prepare the installation files ({err})").format(err=failure or "?")
+            )
+        copy = getattr(self, "copy_btn", None)
+        if copy is not None:
+            copy.set_sensitive(bool(cmd))
+        login.set_visible(show_login)
+        if show_login:
+            login.set_title(login_text[0])
+            login.set_subtitle(login_text[1])
+
+    def _ensure_host_commands(self, force=False):
+        """Export the ZIP and installer once; never executes anything."""
+        if not force and getattr(self, "_host_commands", None) is not None:
+            return bool(self._host_commands)
+        try:
+            from apricus.gnome_shell import host_verify_command, prepare_host_install
+
+            export_dir, install = prepare_host_install()
+            self._host_export_dir = export_dir
+            self._host_commands = {"install": install, "verify": host_verify_command(export_dir)}
+            self._host_error = None
+        except Exception as e:  # noqa: BLE001 - shown in the step row
+            # An empty result is remembered so a failure is not retried on every
+            # refresh; "Check again" forces another attempt.
+            self._host_commands = {}
+            self._host_error = str(e) or type(e).__name__
+            return False
         return True
 
     def _on_copy_host_command(self, _button):
@@ -4542,20 +4541,10 @@ class ControlPanel(Adw.Application):
         self._toast(_("Command copied"))
 
     def _on_check_integration(self, _button):
-        """Re-read the real extension status (e.g. after a host install)."""
-        self._host_cmd = getattr(self, "_host_cmd", None)
-        if getattr(self, "_host_install_explicit", False):
-            from apricus.gnome_shell import host_verify_command
-
-            self._host_cmd = host_verify_command(self._host_export_dir)
-            self._host_install_explicit = False
+        """Re-export the host files and re-read the real extension status."""
+        self._ensure_host_commands(force=True)
         self._refresh_integration_row()
-        if is_snap() or is_flatpak():
-            self._toast(
-                _(
-                    "Reads the last host check; run the verification command on the host to update it"
-                )
-            )
+        self._toast(_("Status updated"))
 
     def _on_integration_toggled(self, switch, state):
         """Enable/disable the Shell extension on explicit user action."""

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Settings: the GNOME extension section is now a guided two-step flow for Snap/Flatpak (open a terminal and run one command, then log out and back in). The installation files are prepared automatically, only the step that applies is shown, and the page refreshes by itself. The status line no longer carries shell commands.
+- The extension installer enables the extension for the next login, so it no longer stays off after a first install.
+
 ## 2.1.2 — 2026-12-13
 
 - Snap: the GNOME panel controls (status, pause/resume/stop, volume, mute, next, interact) now work with the strict Snap. The server answers them over the already approved GnomeBridge name, to the Shell only (same caller checks as the window and interaction channels), with a closed command set. No new Snap permissions. This needs the updated extension (integration revision 12, extension version 6): install it again and log out/in.

@@ -173,7 +173,7 @@ Apricus ships a companion extension, `apricus-integration@fabx-dev` (source in `
 Setup:
 
 1. Native `.deb`/`.rpm` installs place the extension under `/usr/share/gnome-shell/extensions/`; nothing to install.
-   For Snap/Flatpak, which cannot write host extension directories from their sandbox, Apricus offers to set it up the first time you open it on GNOME Wayland (and again when a newer extension is bundled): choose **Install extension** and run the one command it shows in a terminal on the host (per-user, no sudo). The same step is available later in **Settings**.
+   For Snap/Flatpak, which cannot write host extension directories from their sandbox, Apricus offers to set it up the first time you open it on GNOME Wayland (and again when a newer extension is bundled): choose **Install extension** and follow the two steps it shows in **Settings → GNOME extension**: run one command in a terminal (per-user, no `sudo`), then log out and back in; the extension turns on by itself. The page shows only the step that applies and refreshes on its own.
    Snap users can also skip the app and run the installer shipped inside the Snap, with no source checkout, no ZIP and no `sudo`:
 
    ```sh

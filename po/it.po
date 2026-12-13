@@ -1081,3 +1081,63 @@ msgstr "Aggiorna estensione"
 #: src/apricus/gui/gtk4app.py
 msgid "Run in a terminal, then log out and back in"
 msgstr "Esegui in un terminale, poi esci dalla sessione e rientra"
+
+#: src/apricus/gui/gtk4app.py
+msgid "GNOME extension"
+msgstr "Estensione GNOME"
+
+#: src/apricus/gui/gtk4app.py
+msgid "Keeps the wallpaper behind desktop icons and adds Apricus controls to the top bar."
+msgstr "Tiene lo sfondo dietro le icone del desktop e aggiunge i controlli di Apricus nella barra in alto."
+
+#: src/apricus/gui/gtk4app.py
+msgid "Installed but turned off"
+msgstr "Installata ma disattivata"
+
+#: src/apricus/gui/gtk4app.py
+msgid "Not installed — follow the two steps below"
+msgstr "Non installata — segui i due passi qui sotto"
+
+#: src/apricus/gui/gtk4app.py
+msgid "Not detected — if it is not installed yet, follow the steps below"
+msgstr "Non rilevata — se non è ancora installata, segui i passi qui sotto"
+
+#: src/apricus/gui/gtk4app.py
+msgid "1. Open a terminal and run this command"
+msgstr "1. Apri un terminale ed esegui questo comando"
+
+#: src/apricus/gui/gtk4app.py
+msgid "2. Log out and back in"
+msgstr "2. Esci dalla sessione e rientra"
+
+#: src/apricus/gui/gtk4app.py
+msgid "Apricus detects the extension and turns it on by itself."
+msgstr "Apricus rileva l’estensione e la attiva da solo."
+
+#: src/apricus/gui/gtk4app.py
+msgid "Reinstall: open a terminal and run this command"
+msgstr "Reinstalla: apri un terminale ed esegui questo comando"
+
+#: src/apricus/gui/gtk4app.py
+msgid "Check: open a terminal and run this command"
+msgstr "Controlla: apri un terminale ed esegui questo comando"
+
+#: src/apricus/gui/gtk4app.py
+msgid "Turn it on: open a terminal and run this command"
+msgstr "Attivala: apri un terminale ed esegui questo comando"
+
+#: src/apricus/gui/gtk4app.py
+msgid "Log out and back in"
+msgstr "Esci dalla sessione e rientra"
+
+#: src/apricus/gui/gtk4app.py
+msgid "The extension is installed; GNOME loads it at your next login."
+msgstr "L’estensione è installata; GNOME la carica al prossimo accesso."
+
+#: src/apricus/gui/gtk4app.py
+msgid "Could not prepare the installation files ({err})"
+msgstr "Impossibile preparare i file di installazione ({err})"
+
+#: src/apricus/gui/gtk4app.py
+msgid "Status updated"
+msgstr "Stato aggiornato"
