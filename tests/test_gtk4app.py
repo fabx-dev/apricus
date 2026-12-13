@@ -2675,10 +2675,20 @@ def host_install_rows_guide_sandbox_setup():
             states[self._name] = text
 
         def set_title(self, text):
-            pass
+            states[self._name + ":title"] = text
 
         def set_visible(self, visible):
             states[self._name + ":visible"] = visible
+
+    class _Button:
+        def __init__(self, name):
+            self._name = name
+
+        def set_visible(self, visible):
+            states[self._name + ":visible"] = visible
+
+        def set_sensitive(self, sensitive):
+            states[self._name + ":sensitive"] = sensitive
 
     class _Switch:
         def set_active(self, active):
@@ -2693,39 +2703,95 @@ def host_install_rows_guide_sandbox_setup():
     def _toasts(self, message):
         states.setdefault("toasts", []).append(message)
 
+    prepared = []
+
+    def _prepare():
+        prepared.append(1)
+        if states.get("prepare_fails"):
+            raise OSError("disk full")
+        return "/tmp/x", "bash /tmp/x/install.sh --zip /tmp/x/ext.zip --enable"
+
     fake_shell = types.ModuleType("apricus.gnome_shell")
     fake_shell.EXTENSION_UUID = "apricus-integration@fabx-dev"
     fake_shell.integration_status = lambda: states["status"]
-    fake_shell.prepare_host_install = lambda: ("/tmp/x", "bash /tmp/x/install.sh")
+    fake_shell.prepare_host_install = _prepare
     fake_shell.host_verify_command = lambda path: "bash /tmp/x/install.sh --check"
     old_mod = sys.modules.get("apricus.gnome_shell")
     sys.modules["apricus.gnome_shell"] = fake_shell
     try:
         obj = appmod.ControlPanel.__new__(appmod.ControlPanel)
         obj.integ_row, obj.integ_switch = _Row("statusline"), _Switch()
-        obj.prep_row, obj.cmd_row = _Row("prepline"), _Row("cmdline")
+        obj.step_run_row, obj.step_login_row = _Row("run"), _Row("login")
+        obj.copy_btn, obj.check_btn = _Button("copy"), _Button("check")
         obj._toast = _toasts.__get__(obj)
-        with patch.object(appmod, "is_snap", return_value=True), patch.object(
-            appmod, "is_flatpak", return_value=False
+        with (
+            patch.object(appmod, "is_snap", return_value=True),
+            patch.object(appmod, "is_flatpak", return_value=False),
         ):
-            # Missing extension in a sandbox: prepare row shown, no command yet.
+            # Missing extension: the install command is ready without any click.
             states["status"] = ("not_installed", {})
-            obj._host_cmd = None
             obj._refresh_integration_row()
-            assert states["prepline:visible"] is True
-            assert states["cmdline:visible"] is False
-            # Verification is available even with unknown/missing host state.
-            obj._on_prepare_host_install(None, verify=True)
-            assert states["cmdline"].endswith("--check")
-            # Prepare exports files and reveals the exact host command.
-            obj._on_prepare_host_install(None)
-            assert states["cmdline"] == "bash /tmp/x/install.sh"
-            assert states["cmdline:visible"] is True
-            assert any("host" in t for t in states.get("toasts", []))
+            assert states["statusline"] == "Not installed \u2014 follow the two steps below"
+            assert states["run:visible"] is True
+            assert states["run:title"].startswith("1. Open a terminal")
+            assert states["run"].endswith("--enable"), states["run"]
+            assert states["login:visible"] is True
+            assert states["login:title"] == "2. Log out and back in"
+            assert states["check:visible"] is True
+            assert states["copy:sensitive"] is True
+            assert obj._host_cmd == states["run"]
+            # Files are exported once, not on every refresh.
+            obj._refresh_integration_row()
+            obj._refresh_integration_row()
+            assert len(prepared) == 1
+            # Unknown in a sandbox looks like missing: same guidance.
+            states["status"] = ("unknown", {})
+            obj._refresh_integration_row()
+            assert states["run:visible"] is True and states["login:visible"] is True
+            assert "Not detected" in states["statusline"]
+            # Installed but off: just the enable command, no login step.
+            states["status"] = ("disabled", {})
+            obj._refresh_integration_row()
+            assert states["statusline"] == "Installed but turned off"
+            assert states["run"] == "gnome-extensions enable apricus-integration@fabx-dev"
+            assert states["run:title"].startswith("Turn it on")
+            assert states["login:visible"] is False
+            # Failed to load: reinstall.
+            states["status"] = ("error", {})
+            obj._refresh_integration_row()
+            assert states["run:title"].startswith("Reinstall")
+            assert states["run"].endswith("--enable")
+            # Verification expired: only the check command.
+            states["status"] = ("stale", {})
+            obj._refresh_integration_row()
+            assert states["run:title"].startswith("Check")
+            assert states["run"].endswith("--check")
+            assert states["login:visible"] is False
+            # Waiting for a login: only that step, no command.
+            states["status"] = ("needs_logout", {})
+            obj._refresh_integration_row()
+            assert states["run:visible"] is False
+            assert states["login:visible"] is True
+            assert states["login:title"] == "Log out and back in"
+            assert obj._host_cmd is None and states["copy:sensitive"] is False
+            states["status"] = ("not_discovered", {})
+            obj._refresh_integration_row()
+            assert states["run:visible"] is False and states["login:visible"] is True
+            # Done: the guided rows get out of the way.
+            states["status"] = ("active", {})
+            obj._refresh_integration_row()
+            assert states["run:visible"] is False
+            assert states["login:visible"] is False
+            # No inline shell command is left in the status line any more.
+            assert "gnome-extensions" not in states["statusline"]
             # Copy without a display reports the failure instead of crashing.
+            states["status"] = ("not_installed", {})
+            obj._refresh_integration_row()
+            states["toasts"] = []
             with patch.object(appmod.Gdk.Display, "get_default", return_value=None):
                 obj._on_copy_host_command(None)
-            assert any("copy" in t.lower() for t in states.get("toasts", []))
+            assert any("copy" in t.lower() for t in states["toasts"]), states["toasts"]
+
             # Copy with a clipboard lacking set_text (Gtk 4.22 bindings)
             # falls back to a bytes content provider and succeeds.
             class _ClipboardNoSetText:
@@ -2743,40 +2809,42 @@ def host_install_rows_guide_sandbox_setup():
                     return self.clipboard
 
             states["toasts"] = []
-            with patch.object(appmod.Gdk.Display, "get_default", return_value=_DisplayWithClipboard()):
+            with patch.object(
+                appmod.Gdk.Display, "get_default", return_value=_DisplayWithClipboard()
+            ):
                 obj._on_copy_host_command(None)
-            assert states.get("toasts") == ["Command copied"], states.get("toasts")
-            # Unknown in a sandbox also offers Prepare (host dir invisible:
-            # missing and unverifiable look the same, export is harmless).
-            states["status"] = ("unknown", {})
-            with patch.object(appmod, "is_snap", return_value=True):
-                obj._refresh_integration_row()
-                assert states["prepline:visible"] is True
-            # Verification stays available after installation.
-            states["status"] = ("disabled", {})
+            assert states["toasts"] == ["Command copied"], states["toasts"]
+            # "Check again" re-exports and re-reads the status.
+            before = len(prepared)
+            states["toasts"] = []
+            obj._on_check_integration(None)
+            assert len(prepared) == before + 1
+            assert states["toasts"] == ["Status updated"]
+            # A failed export is shown, not retried on every refresh, and
+            # the Copy button is disabled; "Check again" tries once more.
+            states["prepare_fails"] = True
+            obj._on_check_integration(None)
+            failures = len(prepared)
             obj._refresh_integration_row()
-            assert states["prepline:visible"] is True
-            assert states["cmdline:visible"] is True
-            obj._on_prepare_host_install(None)
-            assert states["cmdline"].endswith("--check")
-            # Once the flow is complete (or only a login is pending) the
-            # guided rows get out of the way.
-            states["status"] = ("active", {})
-            obj._host_cmd = None
             obj._refresh_integration_row()
-            assert states["prepline:visible"] is False
-            assert states["cmdline:visible"] is False
-            states["status"] = ("needs_logout", {})
-            obj._refresh_integration_row()
-            assert states["prepline:visible"] is False
-        # Outside a sandbox the rows never appear.
-        with patch.object(appmod, "is_snap", return_value=False), patch.object(
-            appmod, "is_flatpak", return_value=False
+            assert len(prepared) == failures
+            assert "Could not prepare the installation files" in states["run"]
+            assert "disk full" in states["run"]
+            assert states["copy:sensitive"] is False
+            states["prepare_fails"] = False
+            obj._on_check_integration(None)
+            assert states["run"].endswith("--enable")
+        # Outside a sandbox the guided rows and the check button never appear.
+        with (
+            patch.object(appmod, "is_snap", return_value=False),
+            patch.object(appmod, "is_flatpak", return_value=False),
         ):
             states["status"] = ("not_installed", {})
-            obj._host_cmd = None
             obj._refresh_integration_row()
-            assert states["prepline:visible"] is False
+            assert states["run:visible"] is False
+            assert states["login:visible"] is False
+            assert states["check:visible"] is False
+            assert "native packages include it" in states["statusline"]
     finally:
         if old_mod is not None:
             sys.modules["apricus.gnome_shell"] = old_mod
@@ -2798,7 +2866,7 @@ def extension_setup_prompt_remembers_app_version():
         version="2.1.1",
         window=object(),
         _select_section=Mock(),
-        _on_prepare_host_install=Mock(side_effect=[False, True]),
+        _ensure_host_commands=Mock(side_effect=[False, True]),
     )
     show = gtk4app.ControlPanel._maybe_prompt_extension_install
     with (
@@ -2824,7 +2892,7 @@ def extension_setup_prompt_remembers_app_version():
         response(None, "install")
         assert marker.read_text() == "2.1.1"
         panel._select_section.assert_called_with("settings")
-        panel._on_prepare_host_install.assert_called_with(None, install=True)
+        panel._ensure_host_commands.assert_called_with(force=True)
         show(panel)
         assert dialog.call_count == 1
 
