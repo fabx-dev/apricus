@@ -17,6 +17,17 @@ import {menuModel} from './panelModel.js';
 const CARD_STYLE = 'width: 22em; height: 9.5em; border-radius: 14px; padding: 8px; ' +
     'background-color: #2b3040;';
 const CARD_INFO_STYLE = 'background-color: rgba(0,0,0,0.55); border-radius: 10px; padding: 6px 10px;';
+const TIME_STYLE = 'font-size: 0.85em; min-width: 3.2em; color: rgba(255,255,255,0.75);';
+const SEEK_MODES = ['MODE_VIDEO', 'MODE_STREAM', 'MODE_PLAYLIST'];
+
+function formatTime(seconds) {
+    // The small epsilon absorbs float error from fraction * duration.
+    const total = Math.max(0, Math.floor(seconds + 1e-6));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = String(total % 60).padStart(2, '0');
+    return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
 const MODE_LABEL = {MODE_VIDEO: 'Video', MODE_STREAM: 'Streaming', MODE_PLAYLIST: 'Playlist',
     MODE_WEBPAGE: 'Web page'};
 
@@ -74,6 +85,43 @@ export class ApricusPanelIndicator {
         this._cardArt.add_child(info);
         this._cardItem.add_child(this._cardArt);
         this._button.menu.addMenuItem(this._cardItem);
+        // Seek bar: only for media that can be sought (not live streams).
+        this._seekRow = new PopupMenu.PopupBaseMenuItem({activate: false});
+        this._elapsed = new St.Label({text: '0:00', y_align: Clutter.ActorAlign.CENTER, style: TIME_STYLE});
+        this._seek = new Slider.Slider(0);
+        this._seek.accessible_name = _('Position');
+        this._seek.x_expand = true;
+        this._remaining = new St.Label({text: '-0:00', y_align: Clutter.ActorAlign.CENTER,
+            style: `${TIME_STYLE} text-align: right;`});
+        for (const child of [this._elapsed, this._seek, this._remaining])
+            this._seekRow.add_child(child);
+        this._seekDragging = false;
+        this._seekHoldUntil = 0;
+        this._seekBase = null;
+        this._seek.connect('drag-begin', () => {
+            this._seekDragging = true;
+        });
+        this._seek.connect('drag-end', () => {
+            this._seekDragging = false;
+            this._commitSeek();
+        });
+        this._seek.connect('notify::value', () => {
+            if (this._rendering)
+                return;
+            this._showSeekTime(this._seek.value);
+            if (this._seekDragging)
+                return;
+            // Keyboard or a plain click on the bar: send after a short pause.
+            if (this._seekTimer)
+                GLib.source_remove(this._seekTimer);
+            this._seekTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+                this._seekTimer = 0;
+                this._commitSeek();
+                return GLib.SOURCE_REMOVE;
+            });
+        });
+        this._seekRow.visible = false;
+        this._button.menu.addMenuItem(this._seekRow);
         // Round transport buttons.
         this._controlsItem = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
         this._controls = new St.BoxLayout({x_expand: true, x_align: Clutter.ActorAlign.CENTER,
@@ -101,20 +149,20 @@ export class ApricusPanelIndicator {
             if (!this._rendering)
                 this._proxy.command('panel_mute', !enabled);
         });
-        this._shuffle = new PopupMenu.PopupSwitchMenuItem(_('Shuffle'), false);
-        this._button.menu.addMenuItem(this._shuffle);
-        this._shuffle.connect('toggled', (_item, enabled) => {
-            if (!this._rendering)
-                this._proxy.command('panel_shuffle', enabled);
-        });
         this._volumeRow = new PopupMenu.PopupBaseMenuItem({activate: false});
         this._volumeIcon = new St.Icon({icon_name: 'audio-volume-high-symbolic',
             style_class: 'popup-menu-icon'});
-        this._volumeRow.add_child(this._volumeIcon);
+        // Same row shape as the seek bar: fixed lead, slider, fixed trail, so the two bars line up.
+        const lead = new St.BoxLayout({style: 'min-width: 3.2em;'});
+        lead.add_child(this._volumeIcon);
+        this._volumeRow.add_child(lead);
         this._slider = new Slider.Slider(0);
         this._slider.accessible_name = _('Volume');
         this._slider.x_expand = true;
         this._volumeRow.add_child(this._slider);
+        this._volumeValue = new St.Label({text: '', y_align: Clutter.ActorAlign.CENTER,
+            style: `${TIME_STYLE} text-align: right;`});
+        this._volumeRow.add_child(this._volumeValue);
         this._dragging = false;
         this._slider.connect('drag-begin', () => {
             this._dragging = true;
@@ -126,6 +174,7 @@ export class ApricusPanelIndicator {
         this._slider.connect('notify::value', () => {
             if (this._rendering)
                 return;
+            this._volumeValue.text = `${Math.round(this._slider.value * 100)}`;
             if (this._volumeTimer)
                 GLib.source_remove(this._volumeTimer);
             const generation = this._proxy.generation;
@@ -137,11 +186,26 @@ export class ApricusPanelIndicator {
             });
         });
         this._button.menu.addMenuItem(this._volumeRow);
+        // Mode-specific options: shuffle for playlists, interact and reload for web pages.
+        this._optionsSeparator = new PopupMenu.PopupSeparatorMenuItem();
+        this._button.menu.addMenuItem(this._optionsSeparator);
+        this._shuffle = new PopupMenu.PopupSwitchMenuItem(_('Shuffle'), false);
+        this._button.menu.addMenuItem(this._shuffle);
+        this._shuffle.connect('toggled', (_item, enabled) => {
+            if (!this._rendering)
+                this._proxy.command('panel_shuffle', enabled);
+        });
+        this._interact = this._addAction(_('Interact with webpage'), 'web-browser-symbolic',
+            () => this._proxy.command('web_interact'));
+        this._reload = this._addAction(_('Reload page'), 'view-refresh-symbolic',
+            () => this._proxy.command('panel_reload_page'));
         this._upcomingSeparator = new PopupMenu.PopupSeparatorMenuItem(_('Up next'));
         this._button.menu.addMenuItem(this._upcomingSeparator);
         this._upcoming = new PopupMenu.PopupMenuSection();
         this._button.menu.addMenuItem(this._upcoming);
         this._upcomingShown = null;
+        this._sourcesSeparator = new PopupMenu.PopupSeparatorMenuItem();
+        this._button.menu.addMenuItem(this._sourcesSeparator);
         this._recentMenu = new PopupMenu.PopupSubMenuMenuItem(_('Recent'));
         this._button.menu.addMenuItem(this._recentMenu);
         this._recentShown = null;
@@ -150,12 +214,6 @@ export class ApricusPanelIndicator {
             [_('Until tomorrow'), -1]])
             this._pauseMenu.menu.addAction(label, () => this._proxy.command('panel_pause_for', minutes));
         this._button.menu.addMenuItem(this._pauseMenu);
-        this._webSeparator = new PopupMenu.PopupSeparatorMenuItem();
-        this._button.menu.addMenuItem(this._webSeparator);
-        this._interact = this._addAction(_('Interact with webpage'), 'web-browser-symbolic',
-            () => this._proxy.command('web_interact'));
-        this._reload = this._addAction(_('Reload page'), 'view-refresh-symbolic',
-            () => this._proxy.command('panel_reload_page'));
         this._button.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         this._open = this._addAction(_('Open Apricus'), 'preferences-system-symbolic', () => this._openApp());
         this._proxy = new ServerProxy(() => this._render());
@@ -163,6 +221,10 @@ export class ApricusPanelIndicator {
             this._stopRefresh();
             this._proxy.setObserving(open);
             if (open) {
+                this._seekTickId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
+                    this._applySeek();
+                    return GLib.SOURCE_CONTINUE;
+                });
                 // Renew the server's short observation lease only while open.
                 this._refreshId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 10, () => {
                     this._proxy.refresh();
@@ -172,6 +234,57 @@ export class ApricusPanelIndicator {
         });
         Main.panel.addToStatusArea(`${extension.uuid}-controls`, this._button);
         this._render();
+    }
+
+    _now() {
+        return GLib.get_monotonic_time() / 1000;
+    }
+
+    _renderSeek(status, enhanced) {
+        const duration = status?.duration ?? 0;
+        const show = Boolean(enhanced && status.seekable === true && duration > 0 &&
+            SEEK_MODES.includes(status.mode));
+        this._seekRow.visible = show;
+        if (!show) {
+            this._seekBase = null;
+            return;
+        }
+        // Keep the local position while the user is steering or just steered:
+        // the server's value lags behind and would make the knob jump back.
+        if (!this._seekDragging && this._now() >= this._seekHoldUntil)
+            this._seekBase = {elapsed: status.elapsed ?? 0, duration, at: this._now(),
+                playing: status.state === 'playing' && status.desired !== 'paused'};
+        this._applySeek();
+    }
+
+    _applySeek() {
+        const base = this._seekBase;
+        if (!base || this._seekDragging || !this._seekRow.visible)
+            return;
+        const advance = base.playing ? (this._now() - base.at) / 1000 : 0;
+        const elapsed = Math.min(base.duration, base.elapsed + advance);
+        const was = this._rendering;
+        this._rendering = true;
+        this._seek.value = elapsed / base.duration;
+        this._rendering = was;
+        this._showSeekTime(elapsed / base.duration);
+    }
+
+    _showSeekTime(fraction) {
+        const duration = this._seekBase?.duration ?? 0;
+        const elapsed = fraction * duration;
+        this._elapsed.text = formatTime(elapsed);
+        this._remaining.text = `-${formatTime(duration - elapsed)}`;
+    }
+
+    _commitSeek() {
+        if (!this._seekBase)
+            return;
+        const fraction = Math.max(0, Math.min(1, this._seek.value));
+        // Rebase locally and hold the server's value off for a moment.
+        this._seekBase = {...this._seekBase, elapsed: fraction * this._seekBase.duration, at: this._now()};
+        this._seekHoldUntil = this._now() + 2500;
+        this._proxy.command('panel_seek', Math.round(fraction * 1000));
     }
 
     _sendVolumeNow() {
@@ -341,6 +454,7 @@ export class ApricusPanelIndicator {
         this._renderRecents(recents);
         this._recentMenu.setSensitive(!proxy.pending);
         this._pauseMenu.visible = enhanced && Boolean(status.has_source);
+        this._sourcesSeparator.visible = this._recentMenu.visible || this._pauseMenu.visible;
         this._pauseMenu.setSensitive(model.stop && !proxy.pending);
         this._prev.visible = enhanced && status.mode === 'MODE_PLAYLIST';
         this._setEnabled(this._prev, Boolean(status?.can_prev) && !proxy.pending);
@@ -350,6 +464,7 @@ export class ApricusPanelIndicator {
         this._audioSeparator.visible = audio;
         this._audio.visible = audio;
         this._volumeRow.visible = audio;
+        this._renderSeek(status, enhanced);
         this._rendering = true;
         this._shuffle.setToggleState(Boolean(status?.shuffle));
         this._shuffle.setSensitive(!proxy.pending);
@@ -358,15 +473,17 @@ export class ApricusPanelIndicator {
         this._audio.setSensitive(audio && !proxy.pending);
         // Never move the knob under the user's finger: the server value lags
         // behind the drag and would make it jump back.
-        if (!this._volumeTimer && !this._dragging)
+        if (!this._volumeTimer && !this._dragging) {
             this._slider.value = (status?.volume ?? 50) / 100;
+            this._volumeValue.text = `${status?.volume ?? 50}`;
+        }
         this._slider.reactive = audio;
         this._slider.can_focus = audio;
         this._volumeIcon.icon_name = status?.muted || status?.auto_muted ?
             'audio-volume-muted-symbolic' : 'audio-volume-high-symbolic';
         this._slider.accessible_name = status?.auto_muted ? _('Volume (automatically muted)') : _('Volume');
         this._rendering = false;
-        this._webSeparator.visible = enhanced && status.mode === 'MODE_WEBPAGE';
+        this._optionsSeparator.visible = enhanced && ['MODE_PLAYLIST', 'MODE_WEBPAGE'].includes(status.mode);
         this._interact.visible = enhanced && status.mode === 'MODE_WEBPAGE';
         this._reload.visible = enhanced && status.mode === 'MODE_WEBPAGE';
         this._reload.setSensitive(Boolean(status?.can_reload) && !proxy.pending);
@@ -393,6 +510,9 @@ export class ApricusPanelIndicator {
     }
 
     _stopRefresh() {
+        if (this._seekTickId)
+            GLib.source_remove(this._seekTickId);
+        this._seekTickId = 0;
         if (this._refreshId)
             GLib.source_remove(this._refreshId);
         this._refreshId = 0;
@@ -404,6 +524,9 @@ export class ApricusPanelIndicator {
         if (this._volumeTimer)
             GLib.source_remove(this._volumeTimer);
         this._volumeTimer = 0;
+        if (this._seekTimer)
+            GLib.source_remove(this._seekTimer);
+        this._seekTimer = 0;
         if (this._scrollReset)
             GLib.source_remove(this._scrollReset);
         this._scrollReset = 0;

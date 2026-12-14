@@ -23,6 +23,24 @@ from apricus.commons import (
 
 _THUMB_CACHE_SECONDS = 5
 _RECENT_CACHE_SECONDS = 5
+_MAX_MEDIA_SECONDS = 7 * 86400
+
+
+def parse_media_time(text):
+    """(elapsed, duration, seekable) in seconds from the player's JSON, or zeros."""
+    try:
+        data = json.loads(text) if isinstance(text, str) else {}
+        elapsed, duration, seekable = data["elapsed"], data["duration"], data["seekable"]
+    except (ValueError, KeyError, TypeError):
+        return 0, 0, False
+    for number in (elapsed, duration):
+        if type(number) is not int or not 0 <= number <= _MAX_MEDIA_SECONDS:
+            return 0, 0, False
+    if duration <= 0 or type(seekable) is not bool:
+        return min(elapsed, _MAX_MEDIA_SECONDS), 0, False
+    return min(elapsed, duration), duration, seekable
+
+
 PAUSE_CHOICES = (30, 60, 120, -1)  # minutes; -1 = until tomorrow morning
 
 
@@ -148,6 +166,10 @@ class BridgePanel:
                 raise ValueError("invalid mute value")
             self.server.panel_mute(bool(value))
             return True
+        if name == "panel_seek":
+            if type(value) is not int or not 0 <= value <= 1000:
+                raise ValueError("invalid seek position")
+            return self.server.panel_seek(value) is not False
         if name == "panel_shuffle":
             if value not in (0, 1):
                 raise ValueError("invalid shuffle value")
@@ -183,6 +205,7 @@ class PanelStatus:
         self.observed = "unavailable"
         self.failed = False
         self.has_audio = True  # unknown until the player says otherwise
+        self.media = (0, 0, False)  # elapsed, duration (s), seekable
         self.source = 0
         self.deadline = 0
         self.pending = None
@@ -348,6 +371,9 @@ class PanelStatus:
                 for path in upcoming
             ],
             "has_audio": self.has_audio,
+            "elapsed": self.media[0],
+            "duration": self.media[1],
+            "seekable": self.media[2],
             "has_source": self.server.config.get(CONFIG_KEY_MODE, MODE_NULL) != MODE_NULL,
             "error": self.failed and not stopped,
         }
@@ -402,13 +428,14 @@ class PanelStatus:
         token = self.pending = Gio.Cancellable()
         web = self.server.config.get(CONFIG_KEY_MODE) == MODE_WEBPAGE
 
-        def finish(state, failed, has_audio=True):
+        def finish(state, failed, has_audio=True, media=(0, 0, False)):
             if self.closed or self.pending is not token:
                 return
             self.pending = None
             self.observed = state if state in {"playing", "paused"} else "unavailable"
             self.failed = failed
             self.has_audio = has_audio
+            self.media = media
             self._publish()
 
         def state_reply(value, error):
@@ -425,7 +452,16 @@ class PanelStatus:
 
                     def audio_reply(audio, audio_error):
                         # Older players lack the property: keep the controls.
-                        finish(value, failed, True if audio_error else bool(audio))
+                        has_audio = True if audio_error else bool(audio)
+
+                        def media_reply(text, media_error):
+                            # Older players have no progress: no seek bar.
+                            media = (0, 0, False) if media_error else parse_media_time(text)
+                            finish(value, failed, has_audio, media)
+
+                        if self.closed or self.pending is not token:
+                            return
+                        self.rpc(DBUS_NAME_PLAYER, "media_time", [], media_reply, prop=True)
 
                     if self.closed or self.pending is not token:
                         return
@@ -451,14 +487,16 @@ class PanelStatus:
             )
             failed = False if web else bool(props.get("last_error", ""))
             has_audio = True if web else bool(props.get("has_audio", True))
+            media = (0, 0, False) if web else parse_media_time(props.get("media_time", ""))
         except GLib.Error:
-            state, failed, has_audio = "unavailable", False, True
+            state, failed, has_audio, media = "unavailable", False, True, (0, 0, False)
         if self.closed or self.pending is not token:
             return
         self.pending = None
         self.observed = state if state in {"playing", "paused"} else "unavailable"
         self.failed = failed
         self.has_audio = has_audio
+        self.media = media
         self._publish()
 
     def close(self):

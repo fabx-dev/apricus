@@ -13,7 +13,8 @@ const BRIDGE_IFACE = `${BRIDGE_NAME}1`;
 const POLL_SECONDS = 2;
 const METHODS = new Set(['pause_playback', 'start_playback', 'stop_playback',
     'resume_playback', 'show_gui', 'panel_next', 'web_interact', 'panel_volume', 'panel_mute',
-    'panel_pause_for', 'panel_play_recent', 'panel_prev', 'panel_shuffle', 'panel_reload_page']);
+    'panel_pause_for', 'panel_play_recent', 'panel_prev', 'panel_shuffle', 'panel_reload_page', 'panel_seek']);
+const MAX_MEDIA_SECONDS = 7 * 86400;
 const PAUSE_CHOICES = [30, 60, 120, -1];
 
 // Dependency injection keeps owner/race/disposal tests independent of Shell.
@@ -27,7 +28,12 @@ function validThumb(value) {
 }
 function validMedia(status) {
     const count = value => value === undefined || (Number.isInteger(value) && value >= 0 && value <= 100000);
-    for (const key of ['can_prev', 'shuffle', 'can_reload']) {
+    for (const key of ['elapsed', 'duration']) {
+        if (status[key] !== undefined && !(Number.isInteger(status[key]) && status[key] >= 0 &&
+            status[key] <= MAX_MEDIA_SECONDS))
+            return false;
+    }
+    for (const key of ['can_prev', 'shuffle', 'can_reload', 'seekable']) {
         if (status[key] !== undefined && typeof status[key] !== 'boolean')
             return false;
     }
@@ -145,14 +151,20 @@ export class ServerProxy {
             return;
         if (method === 'panel_shuffle' && typeof value !== 'boolean')
             return;
+        if (method === 'panel_seek' && !(Number.isInteger(value) && value >= 0 && value <= 1000))
+            return;
         if (method === 'panel_pause_for' && !PAUSE_CHOICES.includes(value))
             return;
         if (method === 'panel_play_recent' && !(Number.isInteger(value) && value > 0 && value <= 0x7fffffff))
             return;
         if (['panel_next', 'web_interact', 'panel_volume', 'panel_mute', 'panel_pause_for',
-            'panel_play_recent', 'panel_prev', 'panel_shuffle', 'panel_reload_page'].includes(method) &&
+            'panel_play_recent', 'panel_prev', 'panel_shuffle', 'panel_reload_page', 'panel_seek'].includes(method) &&
             this.status?.controls_version !== 2)
             return;
+        if (method === 'panel_seek') {
+            this._sendSeek(value);
+            return;
+        }
         if (method === 'panel_volume') {
             this._sendVolume(value);
             return;
@@ -172,7 +184,8 @@ export class ServerProxy {
             // Keep a command error visible until a later explicit refresh.
             if (!this.problem)
                 this.refresh();
-        }, method === 'panel_volume' || method === 'panel_pause_for' || method === 'panel_play_recent' ?
+        }, method === 'panel_volume' || method === 'panel_pause_for' || method === 'panel_play_recent' ||
+            method === 'panel_seek' ?
             new GLib.Variant('(i)', [value]) :
             method === 'panel_mute' ? new GLib.Variant('(b)', [value]) : null);
     }
@@ -180,6 +193,36 @@ export class ServerProxy {
     // Volume is sent on its own channel: dragging the slider must not flip the
     // whole menu to "updating", and the last position must never be dropped
     // because an earlier value is still in flight (only the newest is queued).
+    _sendSeek(value) {
+        // Like the volume: its own channel, so seeking never flips the menu to
+        // "Updating playback…", and only the newest position waits its turn.
+        if (this._disposed || !this._owner)
+            return;
+        if (this._seekBusy) {
+            this._seekNext = value;
+            return;
+        }
+        const epoch = this._epoch;
+        this._seekBusy = true;
+        this._transport.call(this._owner, 'panel_seek', (_reply, error) => {
+            this._seekBusy = false;
+            const next = this._seekNext;
+            this._seekNext = null;
+            if (this._disposed || epoch !== this._epoch)
+                return;
+            if (next !== null && next !== undefined) {
+                this._sendSeek(next);
+                return;
+            }
+            if (error) {
+                this.problem = 'command';
+                this._changed(this);
+                return;
+            }
+            this.refresh();
+        }, new GLib.Variant('(i)', [value]));
+    }
+
     _sendVolume(value) {
         if (this._disposed || !this._owner || !METHODS.has('panel_volume'))
             return;

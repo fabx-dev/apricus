@@ -20,10 +20,11 @@ class Item {
     }
     setSensitive(value) { this.sensitive = value; }
     setIcon(icon) { this.icon = icon; }
+    add_child(child) { (this.children ??= []).push(child); }
     setToggleState(value) { this.state = value; }
     connect(event, callback) { this.handlers[event] = callback; return 1; }
     activate() { if (this.handlers.activate) this.handlers.activate(); }
-    add_child() {}
+    add_child(child) { (this.children ??= []).push(child); }
 }
 class Button {
     constructor() {
@@ -278,6 +279,77 @@ proxy.changed();
 assert(panel._reload.visible && !panel._prev.visible && !panel._shuffle.visible, 'Web page shows reload only');
 print('Playlist and web extras: PASS');
 print('Recent and timed pause: PASS');
+
+// Seek bar: only for media that can be sought; steering is local, then one command.
+{
+    const seekStatus = {...status, controls_version: 2, title: 'Clip', mode: 'MODE_STREAM', volume: 40, muted: false,
+        auto_muted: false, can_next: false, can_prev: false, can_interact: false, has_audio: true,
+        state: 'paused', desired: 'paused', elapsed: 30, duration: 120, seekable: true};
+    proxy.commands.length = 0;
+    proxy.status = seekStatus;
+    proxy.changed();
+    assert(panel._seekRow.visible, 'Seek bar shown for a seekable stream');
+    assert(Math.abs(panel._seek.value - 0.25) < 1e-9, 'Seek bar at 30 of 120 seconds');
+    assert(panel._elapsed.text === '0:30' && panel._remaining.text === '-1:30', 'Elapsed and remaining labels');
+    for (const hide of [{duration: 0}, {seekable: false}, {mode: 'MODE_WEBPAGE'}, {controls_version: 1}])
+        {
+            proxy.status = {...seekStatus, ...hide};
+            proxy.changed();
+            assert(!panel._seekRow.visible, `Seek bar hidden: ${JSON.stringify(hide)}`);
+        }
+    proxy.status = seekStatus;
+    proxy.changed();
+    // Drag: the label previews, nothing is sent until release, then one command.
+    panel._seek.handlers['drag-begin']();
+    panel._seek.value = 0.75;
+    panel._seek.handlers['notify::value']();
+    assert(panel._elapsed.text === '1:30' && panel._remaining.text === '-0:30', 'Label previews while dragging');
+    assert(proxy.commands.length === 0, 'Nothing sent while dragging');
+    panel._seek.handlers['drag-end']();
+    assert(JSON.stringify(proxy.commands.pop()) === '["panel_seek",750]', 'Release sends the position in permille');
+    // The server still reports the old position for a moment: the knob must not jump back.
+    proxy.status = {...seekStatus, elapsed: 30};
+    proxy.changed();
+    assert(Math.abs(panel._seek.value - 0.75) < 1e-9, 'Knob stays where it was released');
+    // A long video shows hours.
+    proxy.status = {...seekStatus, duration: 7323, elapsed: 3723};
+    panel._seekHoldUntil = 0;
+    proxy.changed();
+    assert(panel._elapsed.text === '1:02:03' && panel._remaining.text === '-1:00:00', 'Hours are shown for long media');
+    // Playing media advances locally between status reads.
+    proxy.status = {...seekStatus, state: 'playing', desired: 'playing', elapsed: 10, duration: 100};
+    panel._seekHoldUntil = 0;
+    proxy.changed();
+    panel._seekBase.at -= 5000;
+    panel._applySeek();
+    assert(panel._elapsed.text === '0:15', 'Position advances locally while playing');
+}
+print('Seek bar: PASS');
+
+// Coherent layout: groups in a fixed order (now playing, transport, sound, options, queue, sources, app).
+{
+    const items = panel._button.menu.items;
+    const order = [panel._cardItem, panel._seekRow, panel._controlsItem, panel._audio, panel._volumeRow,
+        panel._optionsSeparator, panel._shuffle, panel._interact, panel._reload, panel._upcomingSeparator,
+        panel._upcoming, panel._sourcesSeparator, panel._recentMenu, panel._pauseMenu, panel._open]
+        .map(item => items.indexOf(item));
+    assert(order.every(index => index >= 0), 'Every group is in the menu');
+    assert(order.every((index, i) => i === 0 || index > order[i - 1]), `Menu groups keep their order: ${order}`);
+    assert(items[items.length - 1] === panel._open, 'Open Apricus stays last');
+    // The two bars share one row shape: lead, slider, trail.
+    assert(panel._seekRow.children.length === 3 && panel._volumeRow.children.length === 3, 'Seek and volume rows line up');
+    proxy.status = {...status, controls_version: 2, title: 'V', mode: 'MODE_VIDEO', volume: 62, muted: false,
+        auto_muted: false, can_next: false, can_interact: false, has_audio: true};
+    proxy.changed();
+    assert(panel._volumeValue.text === '62', 'Volume shows its value like the seek bar shows its time');
+    proxy.status = {...proxy.status, mode: 'MODE_PLAYLIST', can_next: true, can_prev: true};
+    proxy.changed();
+    assert(panel._optionsSeparator.visible, 'Options group shown for playlists');
+    proxy.status = {...proxy.status, mode: 'MODE_VIDEO'};
+    proxy.changed();
+    assert(!panel._optionsSeparator.visible, 'Options group hidden when nothing applies');
+}
+print('Menu layout: PASS');
 
 panel.destroy();
 assert(proxy.destroyed && panel._button.destroyed && !panel._button.menu.callback, 'Menu lifecycle cleanup');

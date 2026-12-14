@@ -81,6 +81,7 @@ class PlayerView:
     is_paused_by_user = False
     last_error = ""
     stream_status = '{"items": []}'
+    media_time = '{"elapsed": 0, "duration": 0, "seekable": false}'
 
     def __getattr__(self, _name):
         return lambda *_args: None
