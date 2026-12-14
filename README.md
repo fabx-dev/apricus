@@ -71,11 +71,11 @@ See [CHANGELOG.md](CHANGELOG.md) for every change. The 2.1.0 notes (playback con
 
 ## Screenshots
 
-> These images show the 2.1 interface. The tabs were redesigned in 2.2 (Library, Playlist, Now Playing, Settings) and the top-bar panel is new in 2.3, so layouts differ; updated screenshots will replace them.
+The control center on a GNOME desktop (sample abstract videos, dark style):
 
 ![Library](res/apricus-2-library.png)
-![Now Playing](res/apricus-2-now-playing.png)
 ![Playlist](res/apricus-2-playlist.png)
+![Now Playing](res/apricus-2-now-playing.png)
 ![Streaming](res/apricus-2-streaming.png)
 ![Web page](res/apricus-2-webpage.png)
 ![Settings](res/apricus-2-settings.png)
