@@ -137,7 +137,7 @@ export class StatusBridge {
                 this._last = key;
                 this._attempts = 0;
                 if (registering)
-                    console.warn(`[ApricusBridge] registered with ${owner}`);
+                    console.debug(`[ApricusBridge] registered with ${owner}`);
                 this._timer = this._io.later(30, () => {
                     this._timer = 0;
                     this._flush(true);

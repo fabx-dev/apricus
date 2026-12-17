@@ -50,7 +50,7 @@ const WALLPAPER_ROLE = 'apricus-wallpaper';
 
 // Bumped on every code change; logged from enable() so the journal shows
 // which revision the running shell actually loaded.
-const CODE_REVISION = 18;
+const CODE_REVISION = 19;
 
 const WINDOW_MATCH_RETRIES = 10;
 const WINDOW_MATCH_INTERVAL_MS = 100;
@@ -89,7 +89,7 @@ export default class ApricusIntegrationExtension extends Extension {
             console.warn(`[ApricusBridge] unavailable: ${error.message}`);
         }
 
-        console.warn(`[${this.uuid}] enabled, code revision ${CODE_REVISION}`);
+        console.debug(`[${this.uuid}] enabled, code revision ${CODE_REVISION}`);
 
         this._bgGroup = Main.layoutManager._backgroundGroup ?? null;
         if (!this._bgGroup) {
@@ -123,7 +123,10 @@ export default class ApricusIntegrationExtension extends Extension {
         // adoption or stacking.
         try {
             const shellVersion = (typeof SHELL_VERSION !== 'undefined' && SHELL_VERSION) || '?';
-            const extensionVersion = Number(this.metadata?.version ?? 1) || 1;
+            // extensions.gnome.org rewrites `version` with its own counter and
+            // keeps `version-name`, which is the number Apricus compares.
+            const extensionVersion = Number(
+                this.metadata?.['version-name'] ?? this.metadata?.version ?? 1) || 1;
             this._stateTracker = new DesktopStateTracker(
                 () => this._readDesktopState(),
                 {
@@ -194,7 +197,7 @@ export default class ApricusIntegrationExtension extends Extension {
                 this._watchWindow(window);
             }
         }
-        console.warn(`[${this.uuid}] startup scan: ${seen} windows, ${matched} wallpaper role match(es)`);
+        console.debug(`[${this.uuid}] startup scan: ${seen} windows, ${matched} wallpaper role match(es)`);
         this._operational = true;
         this._interactionWindow = new InteractionWindow(this);
         this._interactionClient = new InteractionClient(this._interactionWindow);
@@ -387,7 +390,7 @@ export default class ApricusIntegrationExtension extends Extension {
         this._adopted.set(window, record);
         this._refocusNormalWindow(window);
 
-        console.warn(`[${this.uuid}] adopted "${window.get_title() ?? ''}" into the background layer`);
+        console.debug(`[${this.uuid}] adopted a wallpaper window into the background layer`);
         this._statusBridge?.changed();
         return true;
     }

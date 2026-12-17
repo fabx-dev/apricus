@@ -175,6 +175,9 @@ if [ -n "$ZIP" ]; then
         _verified=true
         _state="$(printf '%s' "$_info" | sed -n "s/.*'state': <\([0-9][0-9]*\)\(\.0\)\{0,1\}>.*/\1/p")"
         _extension_version="$(printf '%s' "$_info" | sed -n "s/.*'version': <\([0-9][0-9]*\)\(\.0\)\{0,1\}>.*/\1/p")"
+        # Our own number: extensions.gnome.org rewrites "version".
+        _version_name="$(printf '%s' "$_info" | sed -n "s/.*'version-name': <'\([0-9][0-9]*\)'>.*/\1/p")"
+        [ -z "$_version_name" ] || _extension_version="$_version_name"
         if [ "$_state" = 1 ]; then _loaded=1; _enabled=1; _installed=true; fi
         if [ -n "$_state" ]; then _installed=true; fi
         if command -v gnome-extensions >/dev/null 2>&1; then
@@ -187,6 +190,9 @@ if [ -n "$ZIP" ]; then
     # next login) and whether GNOME ignores every user extension.
     _disk_version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' \
         "$DEST_DIR/metadata.json" 2>/dev/null | head -n 1)" || _disk_version=""
+    _disk_name="$(sed -n 's/.*"version-name"[[:space:]]*:[[:space:]]*"\([0-9][0-9]*\)".*/\1/p' \
+        "$DEST_DIR/metadata.json" 2>/dev/null | head -n 1)" || _disk_name=""
+    [ -z "$_disk_name" ] || _disk_version="$_disk_name"
     _user_ext_disabled=false
     if [ "$(gsettings get org.gnome.shell disable-user-extensions 2>/dev/null || true)" = "true" ]; then
         _user_ext_disabled=true

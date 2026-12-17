@@ -1,8 +1,12 @@
 #!/bin/bash
 # Build a distributable ZIP of the Apricus GNOME Shell extension.
 #
-# Usage: ./build-zip.sh [OUTPUT]
+# Usage: ./build-zip.sh [--store] [OUTPUT]
 # Default output: dist/apricus-integration@fabx-dev.zip
+#
+# --store builds the archive for extensions.gnome.org instead, which wants
+# metadata.json at the root of the zip (no top-level directory). Default
+# output: dist/apricus-integration@fabx-dev.shell-extension.zip
 #
 # The archive contains the top-level directory apricus-integration@fabx-dev/
 # with the files GNOME Shell needs (metadata.json, extension.js, statusBridge.js),
@@ -15,7 +19,16 @@
 set -euo pipefail
 
 SRC_DIR="$(cd "$(dirname "$0")/apricus-integration@fabx-dev" && pwd)"
-OUT="${1:-$(cd "$(dirname "$0")/.." && pwd)/dist/apricus-integration@fabx-dev.zip}"
+STORE=0
+if [ "${1:-}" = "--store" ]; then
+    STORE=1
+    shift
+fi
+NAME="apricus-integration@fabx-dev.zip"
+[ "$STORE" -eq 0 ] || NAME="apricus-integration@fabx-dev.shell-extension.zip"
+OUT="${1:-$(cd "$(dirname "$0")/.." && pwd)/dist/$NAME}"
+mkdir -p "$(dirname "$OUT")"
+OUT="$(cd "$(dirname "$OUT")" && pwd)/$(basename "$OUT")"
 
 command -v zip >/dev/null 2>&1 || { echo "zip not found (install 'zip')" >&2; exit 1; }
 command -v python3 >/dev/null 2>&1 || { echo "python3 not found" >&2; exit 1; }
@@ -25,9 +38,13 @@ python3 -c "import json,sys; m=json.load(open('$SRC_DIR/metadata.json')); assert
 
 mkdir -p "$(dirname "$OUT")"
 rm -f "$OUT"
-(
-    cd "$(dirname "$SRC_DIR")"
-    zip -q -r -X "$OUT" "apricus-integration@fabx-dev" -x "apricus-integration@fabx-dev/*.sh"
-)
+if [ "$STORE" -eq 1 ]; then
+    (cd "$SRC_DIR" && zip -q -r -X "$OUT" . -x "*.sh")
+else
+    (
+        cd "$(dirname "$SRC_DIR")"
+        zip -q -r -X "$OUT" "apricus-integration@fabx-dev" -x "apricus-integration@fabx-dev/*.sh"
+    )
+fi
 echo "Built: $OUT"
 unzip -l "$OUT"

@@ -177,7 +177,7 @@ bash /snap/apricus/current/usr/share/apricus/gnome-extension/install-host.sh --e
 
 Run the same command again after updating the Snap to refresh the extension. It copies the extension into `~/.local/share/gnome-shell/extensions/` and marks it as enabled. From a source checkout you can also run `./gnome-extension/build-zip.sh`, then `./gnome-extension/install-host.sh --zip ./dist/apricus-integration@fabx-dev.zip --enable`.
 
-GNOME Shell does not recognize a new or updated extension until the next login, so **log out and back in** after installing or updating it. To confirm, run `journalctl --user -g apricus-integration` and look for an `enabled, code revision …` line, or `gnome-extensions info apricus-integration@fabx-dev` (State: ACTIVE).
+GNOME Shell does not recognize a new or updated extension until the next login, so **log out and back in** after installing or updating it. To confirm, run `gnome-extensions info apricus-integration@fabx-dev` (State: ACTIVE); errors, if any, are in `journalctl --user -g apricus`.
 
 Removing Apricus never touches `~/.local/share/gnome-shell/extensions/`; disable and delete that directory manually if desired.
 
