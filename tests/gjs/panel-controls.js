@@ -149,6 +149,23 @@ assert(paints === before && transport.unsubscribed === 3, 'Destroy ignores late 
     for (const bad of [{can_prev: 'yes'}, {shuffle: 1}, {can_reload: null}])
         assert(loadWith(bad)[0].status === null, `Rejected: ${JSON.stringify(bad)}`);
     assert(loadWith({can_prev: true, shuffle: false, can_reload: false})[0].status !== null, 'New booleans accepted');
+    for (const bad of [{elapsed: -1}, {duration: 604801}, {elapsed: 1.5}, {seekable: 'yes'}, {duration: '9'}])
+        assert(loadWith(bad)[0].status === null, `Rejected: ${JSON.stringify(bad)}`);
+    assert(loadWith({elapsed: 5, duration: 90, seekable: true})[0].status !== null, 'Progress fields accepted');
+    {
+        const [sp, st] = loadWith({});
+        for (const bad of [-1, 1001, 1.5, '5', null]) {
+            sp.command('panel_seek', bad);
+            assert(st.requests.length === 0, `Seek refused: ${bad}`);
+        }
+        sp.command('panel_seek', 500);
+        sp.command('panel_seek', 600);
+        sp.command('panel_seek', 700);
+        assert(st.requests.length === 1 && st.requests[0].method === 'panel_seek', 'One seek in flight');
+        assert(sp.pending === false, 'Seeking does not flip the menu to updating');
+        st.requests.shift().callback(null, null);
+        assert(st.requests[0].method === 'panel_seek', 'Only the newest queued position follows');
+    }
     const [px, t] = loadWith({});
     px.command('panel_shuffle', 1);
     assert(t.requests.length === 0, 'Shuffle needs a boolean');

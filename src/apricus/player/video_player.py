@@ -510,6 +510,24 @@ class PlayerWindow(Gtk.ApplicationWindow):
     def get_position(self):
         return self.__vlc_widget.player.get_position()
 
+    def media_time(self):
+        """(elapsed_ms, length_ms, seekable) of the current media, status only."""
+        try:
+            player = self.__vlc_widget.player
+            elapsed = int(player.get_time())
+            length = int(player.get_length())
+            seekable = bool(player.is_seekable())
+        except Exception:  # noqa: BLE001 - never break playback for a progress bar
+            return 0, 0, False
+        if elapsed < 0 or length <= 0:
+            return max(elapsed, 0), 0, False  # a live stream has no length
+        return min(elapsed, length), length, seekable
+
+    def seek_fraction(self, fraction):
+        """Jump to ``fraction`` (0..1) of the media when it can be sought."""
+        if self.media_time()[2]:
+            self.__vlc_widget.player.set_position(max(0.0, min(1.0, fraction)))
+
     def set_position(self, *args):
         self.__vlc_widget.player.set_position(*args)
 
@@ -612,6 +630,8 @@ class VideoPlayer(BasePlayer):
     <interface name='io.github.fabx_dev.apricus.player'>
         <method name='next_item'/>
         <method name='prev_item'/>
+        <method name='seek_to'><arg type='i' name='permille' direction='in'/></method>
+        <property name="media_time" type="s" access="read"/>
         <property name="stream_status" type="s" access="read"/>
         <property name="mode" type="s" access="read"/>
         <property name="data_source" type="a{ss}" access="readwrite"/>
@@ -1045,6 +1065,31 @@ class VideoPlayer(BasePlayer):
         """Advance all monitor queues through the existing policy-aware path."""
         for window in list(self.windows.values()):
             self._on_media_end(window)
+
+    @property
+    def media_time(self):
+        """JSON ``{"elapsed", "duration", "seekable"}`` in seconds, for the panel."""
+        try:
+            for window in self.windows.values():
+                elapsed, length, seekable = window.media_time()
+                if length > 0:
+                    return json.dumps(
+                        {
+                            "elapsed": elapsed // 1000,
+                            "duration": length // 1000,
+                            "seekable": seekable,
+                        }
+                    )
+        except Exception:  # noqa: BLE001 - status only
+            pass
+        return json.dumps({"elapsed": 0, "duration": 0, "seekable": False})
+
+    def seek_to(self, permille):
+        """Seek every monitor to ``permille``/1000 of its media (panel seek bar)."""
+        if not isinstance(permille, int) or isinstance(permille, bool) or not 0 <= permille <= 1000:
+            return
+        for window in list(self.windows.values()):
+            window.seek_fraction(permille / 1000)
 
     def prev_item(self):
         """Step every monitor queue back through the same policy-aware path."""

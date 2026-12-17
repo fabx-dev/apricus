@@ -138,6 +138,8 @@ class ServiceProxy:
         "panel_next",
         "panel_pause_for",
         "panel_prev",
+        "panel_seek",
+        "seek_to",
         "panel_shuffle",
         "panel_reload_page",
         "panel_play_recent",

@@ -427,3 +427,149 @@ def test_page_thumbnail_is_made_from_the_page_snapshot(monkeypatch, tmp_path):
     status._thumb_jobs.add("https://example.org/other")
     status._make_page_thumb("https://example.org/other")
     assert _thumb_cache("panel-thumbs").lookup("https://example.org/other") is None
+
+
+def test_parse_media_time_is_strict():
+    from apricus.panel_status import parse_media_time
+
+    ok = '{"elapsed": 30, "duration": 120, "seekable": true}'
+    assert parse_media_time(ok) == (30, 120, True)
+    assert parse_media_time('{"elapsed": 500, "duration": 120, "seekable": true}') == (
+        120,
+        120,
+        True,
+    )
+    assert parse_media_time('{"elapsed": 5, "duration": 0, "seekable": false}') == (
+        5,
+        0,
+        False,
+    )  # live
+    for bad in (
+        "",
+        "x",
+        "[]",
+        "{}",
+        '{"elapsed": -1, "duration": 9, "seekable": true}',
+        '{"elapsed": 1, "duration": 9999999, "seekable": true}',
+        '{"elapsed": "1", "duration": 9, "seekable": true}',
+        None,
+        5,
+    ):
+        assert parse_media_time(bad) == (0, 0, False), bad
+    assert parse_media_time('{"elapsed": 1, "duration": 9, "seekable": 1}') == (1, 0, False)
+
+
+def test_bridge_panel_seek_is_a_bounded_integer():
+    import pytest
+
+    from apricus.panel_status import BridgePanel
+
+    seen = []
+    server = Mock()
+    server.panel_seek = lambda v: seen.append(v) or (v != 7)
+    panel = BridgePanel(server)
+    assert panel.command("panel_seek", 0) is True and panel.command("panel_seek", 1000) is True
+    assert panel.command("panel_seek", 7) is False
+    for bad in (-1, 1001, True, "5", 2.5):
+        with pytest.raises(ValueError):
+            panel.command("panel_seek", bad)
+    assert seen == [0, 1000, 7]
+
+
+def test_panel_seek_only_for_playable_video_modes(monkeypatch):
+    import pytest
+
+    from apricus import server as srv
+    from apricus.commons import MODE_STREAM, MODE_VIDEO, MODE_WEBPAGE
+
+    obj = srv.ApricusServer.__new__(srv.ApricusServer)
+    obj.policy = PlaybackPolicyEngine()
+    sent = []
+    monkeypatch.setattr(
+        "apricus.async_rpc.call", lambda name, method, args, cb: sent.append((method, args))
+    )
+    obj.config = {"mode": MODE_STREAM}
+    assert obj.panel_seek(500) is True
+    obj.config = {"mode": MODE_VIDEO}
+    assert obj.panel_seek(0) is True
+    obj.config = {"mode": MODE_WEBPAGE}
+    assert obj.panel_seek(500) is False
+    obj.config = {"mode": MODE_VIDEO}
+    with pytest.raises(ValueError):
+        obj.panel_seek(1001)
+    obj.policy.request_manual_stop()
+    assert obj.panel_seek(500) is False  # nothing is playing while stopped
+    assert sent == [("seek_to", [500]), ("seek_to", [0])]
+
+
+def test_status_reports_progress_from_the_player_properties():
+    server, connection, changed, clock = fixture()
+    status = PanelStatus(server, connection, changed, clock)
+    token = object()
+    status.pending = token
+    props = {
+        "playback_state": GLib.Variant("s", "playing"),
+        "media_time": GLib.Variant("s", '{"elapsed": 61, "duration": 300, "seekable": true}'),
+    }
+    connection.call_finish.return_value = GLib.Variant("(a{sv})", (props,))
+    status._received(connection, None, token)
+    value = json.loads(status.read())
+    assert (value["elapsed"], value["duration"], value["seekable"]) == (61, 300, True)
+    # An older player without the property: no progress, nothing breaks.
+    status.pending = token = object()
+    connection.call_finish.return_value = GLib.Variant(
+        "(a{sv})", ({"playback_state": GLib.Variant("s", "playing")},)
+    )
+    status._received(connection, None, token)
+    value = json.loads(status.read())
+    assert (value["elapsed"], value["duration"], value["seekable"]) == (0, 0, False)
+
+
+def test_video_player_media_time_and_seek_use_the_first_timed_window():
+    from apricus.player import video_player
+
+    class Window:
+        def __init__(self, timing):
+            self.timing, self.sought = timing, []
+
+        def media_time(self):
+            return self.timing
+
+        def seek_fraction(self, fraction):
+            self.sought.append(fraction)
+
+    player = video_player.VideoPlayer.__new__(video_player.VideoPlayer)
+    live, vod = Window((4000, 0, False)), Window((61500, 300000, True))
+    player.windows = {"a": live, "b": vod}
+    assert json.loads(player.media_time) == {"elapsed": 61, "duration": 300, "seekable": True}
+    player.windows = {"a": live}
+    assert json.loads(player.media_time)["duration"] == 0
+    player.windows = {"a": live, "b": vod}
+    player.seek_to(250)
+    player.seek_to(1001)
+    player.seek_to(True)
+    assert live.sought == [0.25] and vod.sought == [0.25]
+
+
+def test_snap_observation_chain_reads_progress():
+    server, connection, changed, clock = fixture()
+    answers = {
+        "playback_state": ("playing", None),
+        "last_error": ("", None),
+        "has_audio": (True, None),
+        "media_time": ('{"elapsed": 12, "duration": 90, "seekable": true}', None),
+    }
+    asked = []
+
+    def rpc(_name, attr, _args, callback, prop=False):
+        asked.append(attr)
+        callback(*answers[attr])
+
+    status = PanelStatus(server, None, changed, clock, rpc=rpc)
+    status._observe_rpc()
+    assert asked == ["playback_state", "last_error", "has_audio", "media_time"]
+    assert status.media == (12, 90, True)
+    # An older player rejects the property: the bar is simply absent.
+    answers["media_time"] = (None, "unknown property")
+    status._observe_rpc()
+    assert status.media == (0, 0, False) and status.observed == "playing"

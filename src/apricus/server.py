@@ -152,6 +152,7 @@ class ApricusServer:
         <method name='panel_next'><arg type='b' direction='out'/></method>
         <method name='panel_volume'><arg type='i' direction='in'/></method>
         <method name='panel_mute'><arg type='b' direction='in'/></method>
+        <method name='panel_seek'><arg type='i' direction='in'/><arg type='b' direction='out'/></method>
         <method name='panel_prev'><arg type='b' direction='out'/></method>
         <method name='panel_reload_page'><arg type='b' direction='out'/></method>
         <method name='panel_shuffle'><arg type='b' direction='in'/></method>
@@ -524,6 +525,26 @@ class ApricusServer:
             method,
             [],
             lambda _value, error: logger.warning("[Panel] %s failed", method) if error else None,
+        )
+        return True
+
+    def panel_seek(self, permille, dbus_context=None):
+        """Jump to permille/1000 of the current video or stream (panel seek bar)."""
+        _authorize("panel_seek", dbus_context)
+        permille = int(permille)
+        if not 0 <= permille <= 1000:
+            raise ValueError("invalid seek position")
+        if self.config.get(CONFIG_KEY_MODE) not in (MODE_VIDEO, MODE_STREAM, MODE_PLAYLIST):
+            return False
+        if self.policy.latches()["manual_stop"]:
+            return False
+        from apricus.async_rpc import call
+
+        call(
+            DBUS_NAME_PLAYER,
+            "seek_to",
+            [permille],
+            lambda _value, error: logger.warning("[Panel] seek failed") if error else None,
         )
         return True
 
