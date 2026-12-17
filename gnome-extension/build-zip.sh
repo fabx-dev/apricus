@@ -39,7 +39,31 @@ python3 -c "import json,sys; m=json.load(open('$SRC_DIR/metadata.json')); assert
 mkdir -p "$(dirname "$OUT")"
 rm -f "$OUT"
 if [ "$STORE" -eq 1 ]; then
-    (cd "$SRC_DIR" && zip -q -r -X "$OUT" . -x "*.sh")
+    # Store-only metadata is applied to a staging copy: the extension shipped
+    # with Apricus stays untouched.
+    STAGE="$(mktemp -d)"
+    trap 'rm -rf "$STAGE"' EXIT
+    cp -R "$SRC_DIR/." "$STAGE/"
+    python3 - "$STAGE/metadata.json" <<'PY'
+import json, sys
+
+path = sys.argv[1]
+with open(path, encoding="utf-8") as f:
+    meta = json.load(f)
+# extensions.gnome.org replaces "version" with its own counter.
+meta["version-name"] = str(meta["version"])
+meta["url"] = "https://github.com/fabx-dev/apricus"
+meta["description"] = (
+    "Companion for Apricus, a live wallpaper app for video, streams and web pages. "
+    "It does nothing on its own: install Apricus first (https://github.com/fabx-dev/apricus). "
+    "Keeps the wallpaper behind desktop icons and application windows, "
+    "and adds playback controls to the top bar."
+)
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(meta, f, indent=2)
+    f.write("\n")
+PY
+    (cd "$STAGE" && zip -q -r -X "$OUT" . -x "*.sh")
 else
     (
         cd "$(dirname "$SRC_DIR")"

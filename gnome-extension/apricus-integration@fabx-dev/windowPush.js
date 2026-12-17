@@ -152,7 +152,7 @@ export class WindowPush {
                 }
                 this._attempts = 0;
                 if (isRegistering)
-                    console.debug(`[ApricusPush] window push registered with ${owner}`);
+                    console.warn(`[ApricusPush] window push registered with ${owner}`);
             });
     }
 

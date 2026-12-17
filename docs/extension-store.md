@@ -2,13 +2,25 @@
 
 ## Upload
 
-1. Make sure an Apricus release that reads `version-name` is already out (first release after 2.3.1).
-2. From a clean checkout of that release: `./gnome-extension/build-zip.sh --store`
-3. Upload `dist/apricus-integration@fabx-dev.shell-extension.zip` at <https://extensions.gnome.org/upload/>.
-4. Paste the note below for the reviewer.
+1. From a clean checkout: `./gnome-extension/build-zip.sh --store`
+   It adds `url`, the store description and `version-name` to a copy of the
+   metadata; the extension shipped with Apricus is not modified.
+2. Upload `dist/apricus-integration@fabx-dev.shell-extension.zip` at
+   <https://extensions.gnome.org/upload/> and paste the note below for the reviewer.
 
-For every later upload, raise both `version` and `version-name` in `metadata.json`.
-The site replaces `version` with its own counter; Apricus only compares `version-name`.
+## Once it is approved (not done yet, on purpose)
+
+Apricus is left unchanged while the review is pending. Before pointing users to
+the store, a release needs:
+
+- `gnome_shell.bundled_extension_version`, `install-host.sh` and `extension.js` to
+  read `version-name` when present. The site replaces `version` with its own
+  counter, so otherwise Apricus can ask to update a store-installed extension
+  that is already current.
+- the setup popup, Settings and the README to offer the store link.
+
+The reviewer may also ask to log routine events (`enabled`, `startup scan`,
+`adopted ...`, which includes the window title) at debug level.
 
 ## Note for the reviewer
 

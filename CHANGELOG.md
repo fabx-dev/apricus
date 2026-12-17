@@ -1,9 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- GNOME extension v13, prepared for extensions.gnome.org: it carries its version in `version-name` (the site rewrites `version`), logs routine events at debug level, and `gnome-extension/build-zip.sh --store` builds the archive to upload.
-
 ## 2.3.1 — 2026-12-14
 
 The GNOME extension is now version 12: update it with the two steps in Settings → GNOME extension (Snap/Flatpak), then log out and back in. Playback is unchanged.

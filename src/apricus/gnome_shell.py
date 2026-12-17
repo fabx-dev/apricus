@@ -120,18 +120,10 @@ def bundled_installer_path(search_roots=None):
 
 
 def bundled_extension_version(source):
-    """Read the integer release version from the bundled extension.
-
-    ``version-name`` wins when present: extensions.gnome.org replaces
-    ``version`` with its own counter but keeps ``version-name``.
-    """
+    """Read the integer release version from the bundled extension."""
     try:
         with open(Path(source) / "metadata.json", encoding="utf-8") as metadata:
-            data = json.load(metadata)
-        name = data.get("version-name")
-        if type(name) is str and name.isascii() and name.isdigit():
-            return int(name)
-        version = data.get("version")
+            version = json.load(metadata).get("version")
         return version if type(version) is int else None
     except (OSError, ValueError, AttributeError):
         return None

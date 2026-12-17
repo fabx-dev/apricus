@@ -1,15 +1,13 @@
 {
   "uuid": "apricus-integration@fabx-dev",
   "name": "Apricus Wallpaper Integration",
-  "description": "Companion for Apricus, a live wallpaper app for video, streams and web pages. It does nothing on its own: install Apricus first (https://github.com/fabx-dev/apricus). Keeps the wallpaper behind desktop icons and application windows, and adds playback controls to the top bar.",
-  "url": "https://github.com/fabx-dev/apricus",
+  "description": "Keeps Apricus live-wallpaper windows below desktop icons (DING) and application windows. No configuration; disabling restores normal window behavior. Includes Apricus panel controls for pause, stop and resume.",
   "shell-version": [
     "49",
     "50",
     "51"
   ],
-  "version": 13,
-  "version-name": "13",
+  "version": 12,
   "session-modes": [
     "user"
   ],

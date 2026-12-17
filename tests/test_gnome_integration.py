@@ -6,9 +6,6 @@
 import json
 import os
 import pathlib
-import shutil
-import subprocess
-import zipfile
 
 import pytest
 
@@ -1141,77 +1138,3 @@ def test_extension_update_state_uses_disk_version_and_ignores_age():
     assert state({**base}, 11) == "outdated"  # installed before versions were recorded
     assert state({"installed": False}, 11) == "unknown"
     assert state(None, 11) == "unknown" and state({**base}, None) == "unknown"
-
-
-@pytest.mark.parametrize(
-    "metadata,expected",
-    [
-        ({"version": 13}, 13),
-        ({"version": 1, "version-name": "13"}, 13),
-        ({"version": 1, "version-name": "beta"}, 1),
-        ({"version": 1, "version-name": 13}, 1),
-        ({"version-name": "13"}, 13),
-    ],
-)
-def test_bundled_version_survives_the_store_renumbering(tmp_path, metadata, expected):
-    from apricus.gnome_shell import bundled_extension_version
-
-    (tmp_path / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
-    assert bundled_extension_version(tmp_path) == expected
-
-
-@pytest.mark.skipif(shutil.which("zip") is None, reason="zip not available")
-def test_store_zip_has_metadata_at_the_root(tmp_path):
-    out = tmp_path / "store.zip"
-    subprocess.run(
-        ["bash", os.path.join(os.path.dirname(EXT_DIR), "build-zip.sh"), "--store", str(out)],
-        check=True,
-        capture_output=True,
-    )
-    with zipfile.ZipFile(out) as archive:
-        names = set(archive.namelist())
-    assert {"metadata.json", "extension.js"} <= names
-    assert not any(
-        n.startswith("apricus-integration@fabx-dev/") or n.endswith(".sh") for n in names
-    )
-
-
-@pytest.mark.parametrize("with_name", [True, False])
-def test_installer_receipt_prefers_version_name(tmp_path, with_name):
-    home = tmp_path / "home"
-    installed = home / ".local/share/gnome-shell/extensions/apricus-integration@fabx-dev"
-    installed.mkdir(parents=True)
-    meta = {"version": 1, **({"version-name": "13"} if with_name else {})}
-    (installed / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    bindir = tmp_path / "bin"
-    bindir.mkdir()
-    reply = (
-        "({'state': <1.0>, 'version': <1.0>"
-        + (", 'version-name': <'13'>" if with_name else "")
-        + "},)"
-    )
-    for name, body in {
-        "gdbus": f'cat <<"EOF"\n{reply}\nEOF\n',
-        "gnome-extensions": "exit 0\n",
-        "gsettings": "echo false\n",
-        "gnome-shell": "echo GNOME Shell 50.1\n",
-    }.items():
-        stub = bindir / name
-        stub.write_text("#!/bin/sh\n" + body, encoding="utf-8")
-        stub.chmod(0o755)
-    subprocess.run(
-        [
-            "bash",
-            os.path.join(os.path.dirname(EXT_DIR), "install-host.sh"),
-            "--zip",
-            str(tmp_path / "x.zip"),
-            "--check",
-        ],
-        check=True,
-        capture_output=True,
-        env={"HOME": str(home), "PATH": f"{bindir}:/usr/bin:/bin"},
-    )
-    receipt = json.loads((tmp_path / "status.json").read_text(encoding="utf-8"))
-    expected = 13 if with_name else 1
-    assert receipt["disk_version"] == expected
-    assert receipt["extension_version"] == expected
