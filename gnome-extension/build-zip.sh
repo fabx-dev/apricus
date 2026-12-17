@@ -45,9 +45,10 @@ if [ "$STORE" -eq 1 ]; then
     trap 'rm -rf "$STAGE"' EXIT
     cp -R "$SRC_DIR/." "$STAGE/"
     python3 - "$STAGE/metadata.json" <<'PY'
-import json, sys
+import json, os, re, sys
 
 path = sys.argv[1]
+stage = os.path.dirname(path)
 with open(path, encoding="utf-8") as f:
     meta = json.load(f)
 # extensions.gnome.org replaces "version" with its own counter.
@@ -59,6 +60,49 @@ meta["description"] = (
     "Keeps the wallpaper behind desktop icons and application windows, "
     "and adds playback controls to the top bar."
 )
+# The store does not accept releases newer than 50 yet (Shexli EGO-M-004),
+# and wants session-modes omitted when it is just "user" (EGO-M-005).
+meta["shell-version"] = [v for v in meta["shell-version"] if int(v.split(".")[0]) <= 50]
+if meta.get("session-modes") == ["user"]:
+    del meta["session-modes"]
+
+
+def rewrite(name, transform):
+    with open(os.path.join(stage, name), encoding="utf-8") as f:
+        source = f.read()
+    with open(os.path.join(stage, name), "w", encoding="utf-8") as f:
+        f.write(transform(source))
+
+
+# No routine logging in the store build (EGO-A-004).
+for name in ("extension.js", "state.js"):
+    rewrite(name, lambda s: s.replace("console.warn(", "console.debug("))
+
+
+# One explicit disconnect per signal, each on its own object (EGO-L-003).
+def explicit_disconnects(source):
+    loop = re.compile(
+        r"        for \(const id of \[this\._windowCreatedId,.*?\n        }\n"
+        r"(?=        this\._windowCreatedId = this\._restackedId = 0;)",
+        re.S,
+    )
+    lines = "".join(
+        f"        if (this.{field})\n            {owner}.disconnect(this.{field});\n"
+        for owner, field in (
+            ("global.display", "_windowCreatedId"),
+            ("global.display", "_restackedId"),
+            ("global.workspace_manager", "_workspaceChangedId"),
+            ("Main.overview", "_overviewHiddenId"),
+        )
+    )
+    result, count = loop.subn(lambda _m: lines, source)
+    if count != 1:
+        sys.exit("extension.js: signal cleanup in disable() not found, update build-zip.sh")
+    return result
+
+
+rewrite("extension.js", explicit_disconnects)
+
 with open(path, "w", encoding="utf-8") as f:
     json.dump(meta, f, indent=2)
     f.write("\n")

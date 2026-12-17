@@ -22,9 +22,16 @@ def test_store_zip(tmp_path):
     with zipfile.ZipFile(out) as archive:
         names = set(archive.namelist())
         meta = json.loads(archive.read("metadata.json"))
+        extension = archive.read("extension.js").decode()
+        state = archive.read("state.js").decode()
     assert {"metadata.json", "extension.js"} <= names
     assert not any(n.startswith("apricus-integration@") or n.endswith(".sh") for n in names)
     assert meta["version-name"] == str(json.loads(before)["version"])
     assert meta["url"] == "https://github.com/fabx-dev/apricus"
     assert "install Apricus first" in meta["description"]
+    assert all(int(v) <= 50 for v in meta["shell-version"])
+    assert "session-modes" not in meta
+    assert "console.warn(" not in extension + state
+    assert "for (const id of [this._windowCreatedId" not in extension
+    assert "Main.overview.disconnect(this._overviewHiddenId);" in extension
     assert METADATA.read_bytes() == before

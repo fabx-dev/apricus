@@ -3,9 +3,12 @@
 ## Upload
 
 1. From a clean checkout: `./gnome-extension/build-zip.sh --store`
-   It adds `url`, the store description and `version-name` to a copy of the
-   metadata; the extension shipped with Apricus is not modified.
-2. Upload `dist/apricus-integration@fabx-dev.shell-extension.zip` at
+   It works on a copy, the extension shipped with Apricus is not modified: it adds
+   `url`, the store description and `version-name`, declares Shell releases up to 50,
+   drops `session-modes`, logs at debug level and spells out the signal disconnects.
+2. Check it with [Shexli](https://pypi.org/project/shexli/):
+   `shexli dist/apricus-integration@fabx-dev.shell-extension.zip`
+3. Upload `dist/apricus-integration@fabx-dev.shell-extension.zip` at
    <https://extensions.gnome.org/upload/> and paste the note below for the reviewer.
 
 ## Once it is approved (not done yet, on purpose)
@@ -19,8 +22,10 @@ the store, a release needs:
   that is already current.
 - the setup popup, Settings and the README to offer the store link.
 
-The reviewer may also ask to log routine events (`enabled`, `startup scan`,
-`adopted ...`, which includes the window title) at debug level.
+- the store-only JavaScript changes to move into the sources. In particular the
+  signal cleanup loop in `disable()` compares ids that belong to different objects,
+  so two equal ids would disconnect from the wrong one.
+- GNOME 51 to be declared once the store accepts it and it has been tested.
 
 ## Note for the reviewer
 
