@@ -1,4 +1,4 @@
-<p align="center"><img src="res/apricus.svg" width="192" alt="Apricus logo"></p>
+<p align="center"><img src="res/apricus-banner.jpg" width="100%" alt="Apricus: live wallpapers for GNOME. The video library and the top-bar panel over a lake wallpaper."></p>
 
 <h1 align="center">Apricus</h1>
 
@@ -34,15 +34,20 @@ Why Apricus:
 - **Local video wallpapers** from your video folder, with asynchronous thumbnails and per-monitor selection.
 - **Looping playlists**: rows with thumbnail, title and length, drag and drop (or Alt+Up/Down) to reorder, shuffle, undo, and an explicit **Apply** that tells you when the queue has unapplied changes.
 - **Streams**: YouTube, Twitch, live and direct video links, with a 10-second preview, favorites and recent history. Native packages bundle Deno and yt-dlp; some YouTube videos may not play reliably (see [Compatibility](#compatibility-and-limitations)).
+- **Video quality and local cache** for YouTube: choose Automatic, 720p, 1080p or the highest available; the last two videos are saved automatically, at each quality used. Live streams are not saved.
 - **Web pages**: any URL or local `.html` file as wallpaper, with favorites, recent history and an Inspiration gallery. **Interact with webpage** lets you use the running page and then hand it back to the desktop.
 - **Multi-monitor**: deterministic per-monitor selection, including identical models.
 - **Now Playing**: live status, Play/Pause and Stop, volume and mute (when the media has audio), media details and the videos coming up next.
 - **Policy automation**: pause or mute when a window is fullscreen or maximized, configurable in Settings.
+- **Static wallpaper**: keep the last video frame as the desktop background when the video is not running.
+- **Start at login**: optionally start the wallpaper service when you log in, without opening the control center.
 - **GNOME Shell integration**: the companion extension `apricus-integration@fabx-dev` keeps the wallpaper below desktop icons and application windows, reports window state to the policy engine and provides the top-bar panel.
 
 ### Top-bar panel
 
 With the GNOME extension enabled, an Apricus icon appears in the top bar. A small dot shows the state (green playing, yellow paused, red error).
+
+<p align="center"><img src="res/apricus-2-panel.png" width="380" alt="The Apricus top-bar menu open: now-playing card with thumbnail, playback controls, shuffle, the videos up next, recent sources and timed pause (Italian interface)."></p>
 
 - **Now-playing card** with the thumbnail of the current video, stream or web page, its title and the source type (for playlists, the position in the queue).
 - **Round controls**: Previous, Stop, Pause/Resume and Next (the playlist ones only for playlists).
@@ -71,14 +76,22 @@ See [CHANGELOG.md](CHANGELOG.md) for every change. The 2.1.0 notes (playback con
 
 ## Screenshots
 
-The control center on a GNOME desktop (sample abstract videos, dark style):
+The control center in dark style, with public-domain and CC0 videos from Wikimedia Commons as sample content.
 
-![Library](res/apricus-2-library.png)
-![Playlist](res/apricus-2-playlist.png)
-![Now Playing](res/apricus-2-now-playing.png)
-![Streaming](res/apricus-2-streaming.png)
-![Web page](res/apricus-2-webpage.png)
-![Settings](res/apricus-2-settings.png)
+<table>
+<tr>
+<td width="50%" align="center"><img src="res/apricus-2-now-playing.png" alt="Now Playing"><br><sub>Now Playing</sub></td>
+<td width="50%" align="center"><img src="res/apricus-2-library.png" alt="Library"><br><sub>Library</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="res/apricus-2-playlist.png" alt="Playlist"><br><sub>Playlist</sub></td>
+<td width="50%" align="center"><img src="res/apricus-2-streaming.png" alt="Streaming"><br><sub>Streaming</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="res/apricus-2-webpage.png" alt="Web Page"><br><sub>Web Page</sub></td>
+<td width="50%" align="center"><img src="res/apricus-2-settings.png" alt="Settings"><br><sub>Settings</sub></td>
+</tr>
+</table>
 
 ---
 
@@ -184,7 +197,7 @@ Removing Apricus never touches `~/.local/share/gnome-shell/extensions/`; disable
 ### Package differences
 
 - **Native DEB/RPM**: window push, the panel and same-window web interaction with the matching extension on GNOME Wayland.
-- **Flatpak**: the same features as the Snap. The Flatpak holds `--own-name` for the bridge and `--talk-name` for the extension only; the bridge identifies the Shell through the extension's own connection, and the Shell matches the player's window by its sandboxed application id instead of a PID. No broad bus access is granted.
+- **Flatpak**: the same features as the Snap. The bridge identifies the Shell through the extension's own connection, and the Shell matches the player's window by its sandboxed application id instead of a PID. Note that the current Flatpak also requests `--talk-name=org.freedesktop.Flatpak`, which allows running commands on the host; Apricus uses it to set the static wallpaper.
 - **Strict Snap on Wayland**: window push, the panel and direct interaction arrive over a server-owned bridge; direct signal subscription stays unavailable under strict confinement.
 
 ---
